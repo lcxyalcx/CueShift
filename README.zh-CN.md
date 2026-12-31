@@ -1,0 +1,75 @@
+# CueShift
+
+[English](README.md) · [任务与判分](docs/BENCHMARK.zh-CN.md) · [参与开发](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
+
+**机器人抓起物体后，指示灯突然变色，它还会送到原来的位置吗？**
+
+CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械臂。每组任务从相同布局出发，只改变一个条件。评测器同时检查动作过程和最终结果。
+
+## 不用密钥，先跑一组
+
+准备 Git、[uv](https://docs.astral.sh/uv/)、Python 3.11 和可用的 OpenGL 环境。无显示器的 Linux 服务器可以用 Xvfb，或事先配置好 MuJoCo EGL 渲染。
+
+~~~sh
+git clone https://github.com/lcxyalcx/CueShift.git
+cd CueShift
+uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
+~~~
+
+用浏览器打开 **`runs/quickstart/replay.html`**，比较抬起前后的灯色和最终落点。默认参考脚本使用仿真真值验证任务是否可解，不调用模型。再次运行时可去掉 `--out`，让程序按时间创建新目录。
+
+Windows 也可以用 `run.cmd` 和 `pair.cmd`，它们接受相同参数，默认在用户目录创建环境。如遇中文路径下 MuJoCo 资源加载失败，可把 `UV_PROJECT_ENVIRONMENT` 指向全英文路径。
+
+## 五组配对任务
+
+|评测能力|基础版|挑战版|重点观察|
+|---|---|---|---|
+|主动感知|MarkVisible|MarkWrist|外部相机看不清顶标时，能否在抓取前主动查验|
+|动态重规划|CueSteady|CueSwitch|指示灯改变后，首次落点是否随之改变|
+|异常恢复|GripClean|GripSlip|意外掉落后，是否重新抓稳并提起|
+|约束规划|SwapFree|SwapGate|物体交换位置时，是否从禁运区上空穿过|
+|指令记忆|RecallLit|RecallDark|掉落后灯光熄灭，能否按相反的两条初始指令分别投递|
+
+项目还保留 Lift、Stack、PickPlace 和 NutAssembly 四项经典任务。以下命令在本地跑完十个诊断场景和相反指令，生成三栏对照演示。每次使用新的输出目录。
+
+~~~sh
+uv run --locked python run.py --contrast --seeds 100 101 --out runs/lab
+uv run --locked python frozen_probe.py runs/lab
+uv run --locked python check_recall.py runs/lab
+uv run --locked python gallery.py runs/lab
+~~~
+
+打开 `runs/lab/lab.html` 查看基础动作、反例和调整后的策略。查看 `contrast.md` 核对分项得分。反例检验裁判能否识别特定错误，不能替代真实模型评测。详情见[任务规则与校验方法](docs/BENCHMARK.zh-CN.md)。
+
+## 对照两种决策模式
+
+两组共用模型后端、320 × 320 RGB 图像、机器人状态、动作校验、OSC_POSE 和仿真判分。直接决策参考 [Agent2Act](https://github.com/AgibotTech/genie_sim/tree/main/source/agent2act) 的执行分层。另一组接入 [openSkydive LiveBrain](https://github.com/ThinkFlowLab/openSkydive/tree/0876fdae4dce58795ec35f30c5226d8d6147c5e7/bridge/openskydive_bridge)，保留模型的观察文字和结束复核，仅允许机器人动作。两组都无需安装完整 Genie Sim 或启动桌面控制。
+
+先安装固定版本的可选桥接代码，用模拟回复测试两个入口。
+
+~~~sh
+uv run --locked python setup_sky.py
+uv run --locked python test_pair.py
+~~~
+
+**下面两种方式都会真实调用模型，可能消耗额度。** 每道题、每个种子都会分别跑两种模式。
+
+- 兼容 Chat Completions 的视觉服务需要提供完整地址 `ROBOT_API_URL` 和模型名 `ROBOT_MODEL`。服务如需密钥，通过进程环境注入 `ROBOT_API_KEY`。服务应支持 PNG data URL，并返回模型名和单条 JSON 动作。
+- 已登录的 Codex CLI 可通过 `CUESHIFT_CODEX_MODEL` 指定账号可用的视觉模型。这个入口依赖兼容的 CLI 版本，单独标记为 Codex CLI。详见[后端配置](docs/BACKENDS.md)。
+
+~~~sh
+uv run --locked python pair.py --backend chat --tasks MarkVisible MarkWrist --seeds 17
+uv run --locked python pair.py --backend codex-cli --tasks RecallLit RecallDark --seeds 104 105
+~~~
+
+每轮模型只接收所选视角的当前图像、机器人状态及允许的历史信息。它可以切换视角、自选像素测深、移动、旋转、开合夹爪、等待或结束。物体和目标位置真值、得分和成功标志留在评测端。模型声明结束后，仍由仿真器判分。
+
+批次目录里的 `comparison.html` 支持并排回放。诊断任务还会生成 `contrast.md` 和 `contrast.json`。在相同渲染环境下，用 `uv run --locked python audit_contrast.py <配对批次目录>` 离线复核输入和控制记录。
+
+## 结果边界
+
+项目仅用于仿真。
+
+## 许可与致谢
+
+项目采用 [Apache-2.0](LICENSE)，使用 [MuJoCo](https://github.com/google-deepmind/mujoco) 和 [robosuite](https://github.com/ARISE-Initiative/robosuite)。可选的 openSkydive 源码独立下载。详见 [NOTICE](NOTICE) 和[引用信息](CITATION.cff)。

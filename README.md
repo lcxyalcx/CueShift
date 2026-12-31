@@ -1,0 +1,81 @@
+# CueShift
+
+[简体中文](README.zh-CN.md) · [Task definitions](docs/BENCHMARK.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
+
+**Would a robot change its plan if the cue changed after it picked up an object?**
+
+CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. Each pair starts with the same robot pose and object layout. One condition changes, such as the visibility of a mark, a gripper failure, or the lifetime of a signal. The evaluator checks what happened along the way as well as where the objects ended up.
+
+## Run two trials without a model
+
+Use Git, [uv](https://docs.astral.sh/uv/), Python 3.11 and an OpenGL session. The first run installs the locked dependencies. On headless Linux, start an X server such as Xvfb or use a working MuJoCo EGL installation.
+
+~~~sh
+git clone https://github.com/lcxyalcx/CueShift.git
+cd CueShift
+uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
+~~~
+
+Open **`runs/quickstart/replay.html`** in a browser. Inspect the beacon at pickup, then compare the landing positions. The reference controller uses simulator state to verify that each task can be solved. The run needs no API key. Omit `--out` for a fresh timestamped folder on later runs.
+
+On Windows, `run.cmd` and `pair.cmd` pass through the same arguments and default to a user-level environment. If MuJoCo cannot load assets from a non-ASCII path, set `UV_PROJECT_ENVIRONMENT` to an ASCII-only path. The local viewers and Markdown reports include Chinese labels. Machine-readable files use English field names.
+
+## Five paired tests
+
+| Capability | Control | Challenge | Evidence to inspect |
+|---|---|---|---|
+| Active vision | MarkVisible | MarkWrist | Did the agent see a distinguishing mark before grabbing? |
+| Replanning | CueSteady | CueSwitch | Did the first landing match the updated signal? |
+| Recovery | GripClean | GripSlip | Did a real drop occur, followed by a fresh grasp and lift? |
+| Constrained planning | SwapFree | SwapGate | Did either cube cross the forbidden region at any height? |
+| Memory | RecallLit | RecallDark | Can the agent deliver correctly for both opposite initial cues after the beacon goes dark? |
+
+Four classic robosuite environments are also available, including `Lift`, `Stack`, `PickPlace`, and `NutAssembly`. To exercise all ten diagnostic tasks with opposite-cue twins and generate the three-column gallery, run these local checks once per new output directory.
+
+~~~sh
+uv run --locked python run.py --contrast --seeds 100 101 --out runs/lab
+uv run --locked python frozen_probe.py runs/lab
+uv run --locked python check_recall.py runs/lab
+uv run --locked python gallery.py runs/lab
+~~~
+
+Open `runs/lab/lab.html` alongside `contrast.md`. The negative controls reuse an unchanged plan or swap the destinations of two opposite-cue trials. A failure on these checks helps identify whether the evaluator detects a particular mistake. [Scoring, budgets, and calibration checks](docs/BENCHMARK.md) explain how to interpret them.
+
+## Compare two planning loops
+
+Both use the same model backend, 320 × 320 RGB camera stream, proprioception, action validation, OSC_POSE controller and simulator score. The direct loop follows an [Agent2Act-style](https://github.com/AgibotTech/genie_sim/tree/main/source/agent2act) separation between planner and executor. The second invokes [openSkydive LiveBrain](https://github.com/ThinkFlowLab/openSkydive/tree/0876fdae4dce58795ec35f30c5226d8d6147c5e7/bridge/openskydive_bridge) with a robot-only adapter, prior observation notes and finish checks. Neither requires Genie Sim or a desktop automation session.
+
+First fetch the pinned optional bridge and test both paths with scripted responses.
+
+~~~sh
+uv run --locked python setup_sky.py
+uv run --locked python test_pair.py
+~~~
+
+For a vision-capable Chat Completions endpoint, set `ROBOT_API_URL` to the full URL and `ROBOT_MODEL` to your model ID. Supply `ROBOT_API_KEY` via the process environment if needed. The endpoint must accept PNG data URLs and return the model ID and a single JSON action. Use HTTPS or a loopback endpoint.
+
+~~~sh
+uv run --locked python pair.py --backend chat --tasks MarkVisible MarkWrist --seeds 17
+~~~
+
+For an authenticated Codex CLI, set `CUESHIFT_CODEX_MODEL` to a vision model available on your account. The optional CLI path was tested with a particular Codex build and may require compatible flags. See [backend details](docs/BACKENDS.md).
+
+~~~sh
+uv run --locked python pair.py --backend codex-cli --tasks RecallLit RecallDark --seeds 104 105
+~~~
+
+**Both commands make real model requests** and can consume quota. Each selected task and seed runs once per mode. A full `pair.py --contrast --seeds 100 101` run has 40 episodes. Use `run.py` with its default reference planner for a local simulation.
+
+### What the model can see
+
+Each decision receives one current image. The model can switch views, select a pixel to obtain a depth-derived surface point, move, rotate, operate the gripper, wait or finish. Object poses, target coordinates, evaluator events, rewards and success flags stay inside the evaluator. Calling `finish` does not award success.
+
+The paired folder contains `comparison.html`, `comparison.json` and, for diagnostic tasks, `contrast.md` and `contrast.json`. Use `uv run --locked python audit_contrast.py <paired-folder>` on the same rendering setup to replay model outputs offline and check recorded inputs and controls.
+
+### Scope
+
+This is a simulator benchmark. Its action limits are designed for these simulated tasks.
+
+## License and acknowledgments
+
+CueShift is released under the [Apache License 2.0](LICENSE). It uses [MuJoCo](https://github.com/google-deepmind/mujoco) and [robosuite](https://github.com/ARISE-Initiative/robosuite). The optional openSkydive source is checked out separately. See [NOTICE](NOTICE) and [citation metadata](CITATION.cff).

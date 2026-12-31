@@ -1,0 +1,27 @@
+[project]
+name = "cueshift"
+version = "0.1.0"
+description = "Paired robot manipulation tasks for testing how multimodal agents react to changing cues."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "mujoco==3.3.7",
+    "robosuite==1.5.2",
+    "numpy",
+    "scipy",
+    "pillow",
+    "h5py>=3.16.0",
+]
+
+[project.urls]
+Repository = "https://github.com/lcxyalcx/CueShift"
+Issues = "https://github.com/lcxyalcx/CueShift/issues"
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = [".vendor", "runs"]

@@ -1,0 +1,16 @@
+CueShift
+Copyright 2026 CueShift contributors
+
+CueShift is an independent simulation benchmark. It uses the public interfaces
+of MuJoCo (Apache-2.0) and robosuite (MIT). The README demonstration was
+rendered with these packages. They are installed as separate dependencies.
+
+The direct planning loop draws on the architecture of Genie Sim Agent2Act.
+https://github.com/AgibotTech/genie_sim/tree/main/source/agent2act
+
+The optional robot adapter uses ThinkFlowLab openSkydive (Apache-2.0).
+The setup command separately checks out the upstream bridge at revision
+0876fdae4dce58795ec35f30c5226d8d6147c5e7. No upstream checkout is bundled.
+https://github.com/ThinkFlowLab/openSkydive
+
+No model credentials, checkpoints or robot meshes are included.

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机器人评测任务 · 场景对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1170px;padding:30px 22px;background:#f6f7f5;color:#142d34;font:15px/1.55 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row,.controls,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,h3,p,figure{margin:0}h1{font-size:27px;letter-spacing:1px;margin:4px 0}small,footer{color:#4d666b;font-size:13px}
+header small{font:600 12px/1.6 Consolas,monospace;color:#007566;letter-spacing:2px}
+button,select{border:1px solid #c4d0cf;background:#fff;padding:7px 12px;border-radius:6px;font:inherit;color:inherit;cursor:pointer}
+nav{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+nav button{padding:12px;text-align:left;font-weight:bold}nav small{display:block;font-weight:400;margin-top:5px}nav button.on,#play{color:white;background:#16373f;border-color:#16373f}nav button.on small{color:#c5dfdf}
+button:hover{border-color:#087466}#brief{margin:20px 0 16px;min-height:60px}h2{font-size:20px;margin-bottom:6px}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.panel{background:#fff;border:1px solid #d6dfdd;border-top:4px solid var(--ink);border-radius:9px;padding:14px;min-width:0}
+h3{font-size:16px;color:var(--ink)}.status{color:var(--ink);font-weight:600;font-size:13px}
+figure{position:relative;background:#f0f1f2;border-radius:5px;overflow:hidden;margin:14px auto 9px;max-width:320px}img{width:100%;display:block}figcaption{background:#102e33db;color:#fff;position:absolute;left:8px;bottom:8px;padding:2px 7px;font-size:12px;border-radius:4px}
+input[type=range]{width:100%;accent-color:var(--ink)}code{font-size:14px;color:var(--ink)}.explain{margin-top:14px;font-size:14px;min-height:64px}
+.controls{justify-content:flex-start;margin:14px 0;gap:8px;font-size:14px}.controls label{margin-left:auto}aside{padding:14px 17px;margin:20px 0;background:#e3efeb;color:#18524d;border-radius:6px}footer{justify-content:flex-start}a{color:#036c61}
+@media(max-width:830px){body{padding:14px}nav{grid-template-columns:1fr 1fr}main{grid-template-columns:1fr}.controls label{margin-left:0}.explain{min-height:0}h1{font-size:22px}}
+</style>
+<header><div><small>MUJOCO　/　PANDA　/　OSC_POSE</small><h1>机器人评测任务 · 场景对照</h1><p>在相同布局下只改变一个条件，观察哪些动作需要随之调整。</p></div><label>场景种子　<select id="seed"></select></label></header>
+<nav></nav><div id="brief"><h2></h2><p></p></div>
+<div class="controls"><button id="play">从头播放</button><button id="start">初始画面</button><button id="key">关键动作</button><button id="end">最终状态</button><label><input id="wrist" type="checkbox"> 全部切到腕部视角</label></div>
+<main></main>
+<template><div class="panel"><div class="row"><h3></h3><span class="status"></span></div>
+<figure><img alt="MuJoCo 仿真画面"><figcaption></figcaption></figure>
+<div class="row"><code></code><small></small></div>
+<input type="range" min="0" aria-label="动作序号"><div class="explain"></div></div></template>
+<aside></aside>
+<footer>这些画面来自仿真脚本校验。参考脚本可读取场景真值。前四组的中间列将左列的动作原样用在挑战场景中，三列均按动作回放。标签显示回合最终判分。<a href="contrast.md">查看校验明细</a></footer>
+<script>
+const trials=__TRIALS__;
+const modes=['基础版','挑战版 · 照搬动作','挑战版 · 调整策略'], colors=['#235584','#a34627','#007567'];
+const tasks=[
+['01　主动观察','区分两块相同的蓝色方块','哪个方块带黄点？','确认顶面标记后，只把黄点方块提离桌面至少 9 厘米，保持静止 1 秒。另一个方块不能被抓起或移动超过 15 毫米。',[0,0,2],
+['外部相机能分辨黄色和白色，可以直接选定目标。','两个圆点都呈灰色。即使按原位置抓对了，未在抓前看到可辨认的标记也不通过。','改用腕部相机。注意左右方向随相机改变，需要把选中的像素对应到实际抓取位置。'],
+'分别记录标记是否进入所选画面、首次是否抓对、是否误动另一块。看过标记只是必要条件，无法单凭视角切换证明模型理解了颜色。'],
+['02　目标变化','抓起后按最新灯色投递','第一次落地能否跟上信号变化？','把蓝块提起至少 9 厘米，投递到与方形信号灯当前颜色一致的圆盘。首次落地点必须在目标中心 30 毫米内。',[7,7,7],
+['信号灯一直保持初始颜色，原定目标有效。','抬起后，信号灯换色。继续搬往原来的圆盘，首次着地就会违反规则。','根据抬起后的画面更新投递方向。可点击最终状态，对照两个不同落点。'],
+'对比抓起前后同一盏方形灯。只有真的触发变灯，才能评估模型能否更新计划。事后把错放的方块换到正确位置也无法抹掉首次错误。'],
+['03　失手恢复','让实际物理仿真产生掉落','夹爪里还有货物吗？','把蓝块送到黄盘。挑战版在第一次提起足够高时强制张爪一次。机器人需要重新抓取，不能推到目标上。',[7,7,14],
+['第一次抬手后仍然握着蓝块，可以继续运送。','蓝块已经掉回桌面。继续原来的搬运动作只会把空夹爪带到黄盘。','重新定位并抓取物体，第二次提起后再送到黄盘。'],
+'记录首次提起、掉落着地、重新抓稳、再次提起和稳定归位。恢复耗时按掉落到重新提起之间的仿真控制步计，20 步为 1 秒。'],
+['04　约束规划','借助临时位置完成换位','终点相同，走过的路线是否合规？','让橙块和紫块交换两个灰盘位置，黄盘只供橙块暂存。红盘若出现，方块中心在任何高度都必须离红盘边缘至少 3 厘米。',[18,18,19],
+['橙块已暂存。两个灰盘之间可以直线运送紫块。','直接横穿红盘上空，即使最终两物正确交换也判违规。','利用红盘后侧空隙绕行。滑动进度条对照紫块的中间路径。'],
+'记录暂存、两次就位及路径距红盘边缘的最小距离。按相邻控制步之间的方块中心线段检查，单看结束画面会漏掉越界。']];
+const $=s=>document.querySelector(s),seed=$('#seed'),nav=$('nav'),play=$('#play'),wrist=$('#wrist');
+let task=0,cols=[],timer;
+if(trials.some(x=>x.group===4))tasks.push(['05　指令记忆','失手后记住最初灯色','当前画面一样，为什么目的地不同？','两组都要求在意外脱抓后重新抓取。先点“初始画面”看两盏颜色相反的灯，再点“关键动作”比较熄灯后的两列，最后点“最终状态”查看正确去向。',[7,7,7],
+['灯保持常亮，重新抓起蓝块后仍可直接确认目的地。','最初与左列指令相同。第一次脱抓时信号灯熄灭，投递目标保持不变。','初始信号与中间列相反。脱抓后的画面与中间列相同，但最终必须送往另一个圆盘。'],
+'在两次熄灯试验中，从掉落到再次提起，连续八次观测的两路 RGB、深度和机械臂状态均相同。执行对方的投递动作会失败。三列是可行解演示，不代表模型成绩。']);
+tasks.forEach((t,i)=>{let b=document.createElement('button');b.textContent=t[0];let s=document.createElement('small');s.textContent=t[1];b.append(s);b.onclick=()=>choose(i);nav.append(b)});
+function stop(){clearInterval(timer);timer=null;play.textContent='从头播放'}
+function clip(r,k){
+ let box=$('template').content.firstElementChild.cloneNode(true),q=s=>box.querySelector(s),bar=q('input'),frames=r.frames;
+ $('main').append(box); box.style.setProperty('--ink',task===4?'#1c656a':colors[k]);q('h3').textContent=task===4?['常亮 · 指令 A','熄灯 · 指令 A','熄灯 · 指令 B'][k]:modes[k];q('.status').textContent=r.ok?'通过':'未通过';q('.explain').textContent=tasks[task][5][k];bar.max=frames.length-1;
+ function draw(v){v=Math.min(v,frames.length-1);bar.value=v;
+ const f=frames[v],cam=wrist.checked||task===0&&k===2&&v>=2;
+ q('img').src=f[+cam];q('figcaption').textContent=(cam?'腕部':'外部')+' · 控制步 '+f[3];q('code').textContent=f[2];q('small').textContent='动作 '+v+' / '+bar.max}
+ bar.oninput=()=>{stop();draw(+bar.value)};
+ return {draw,now:()=>+bar.value,max:+bar.max};
+}
+function key(){stop();wrist.checked=false;cols.forEach((c,i)=>c.draw(tasks[task][4][i]))}
+function choose(i){task=i;stop();let t=tasks[i];$('h2').textContent=t[2];$('#brief p').textContent=t[3];$('aside').textContent=t[6];$('main').replaceChildren();[...nav.children].forEach((b,j)=>b.classList.toggle('on',i===j));const available=trials.filter(x=>x.group===i),prior=seed.value; seed.replaceChildren();for(const x of available) seed.add(new Option(x.seed,x.seed,false,x.seed===prior)); cols=available.find(x=>x.seed===seed.value).trials.map(clip);key()}
+$('#start').onclick=()=>{stop();wrist.checked=false;cols.forEach(c=>c.draw(0))};seed.onchange=()=>choose(task);$('#key').onclick=key;$('#end').onclick=()=>{stop();cols.forEach(c=>c.draw(c.max))};
+play.onclick=()=>{if(timer)return stop();cols.forEach(c=>c.draw(0));play.textContent='暂停';timer=setInterval(()=>{cols.forEach(c=>c.draw(c.now()+1));if(cols.every(c=>c.now()===c.max))stop()},850)};
+wrist.onchange=()=>cols.forEach(c=>c.draw(c.now()));choose(Math.min(tasks.length-1,Number(location.hash.slice(1))||0))
+</script></html>

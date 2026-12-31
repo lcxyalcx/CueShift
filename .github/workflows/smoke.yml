@@ -1,0 +1,44 @@
+name: Simulation checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Reference and model contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MUJOCO_GL: glfw
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the renderer and locked environment
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libglfw3
+          python -m pip install uv
+          uv sync --locked
+      - name: Check a local cue change
+        run: |
+          xvfb-run -a uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/ci
+          test -s runs/ci/replay.html
+          test -s runs/ci/contrast.md
+      - name: Verify the pinned bridge and simulated model paths
+        run: |
+          uv run --locked python setup_sky.py
+          xvfb-run -a uv run --locked python test_sky.py
+          xvfb-run -a uv run --locked python test_pair.py
+          xvfb-run -a uv run --locked python test_contrast.py

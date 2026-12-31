@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四物品分拣 · GPT 视觉评测</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:24px 3vw;background:#f4f5f1;color:#192f32;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:26px;margin:4px 0 8px}small,figcaption{color:#446568;font-weight:600;font-size:13px}small{letter-spacing:.07em}
+header{border-bottom:1px solid #b4c6c4;padding-bottom:10px;margin-bottom:18px}#items{display:flex;gap:7px;flex-wrap:wrap}#items span{padding:6px 11px;border-radius:5px;background:#e1e7e3;color:#49615e}#items span.ok{background:#06695c;color:white}
+main{display:grid;grid-template-columns:2.65fr 1fr;gap:22px}section,.side{min-width:0}article{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;position:relative}img{width:100%;display:block;border-radius:8px}figcaption{margin-bottom:6px}
+#dot{position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 2px #cf3a11;border-radius:50%;pointer-events:none}
+input{width:100%;accent-color:#00766b;cursor:pointer;margin:17px 0}button{border:1px solid #a9bab7;border-radius:6px;background:transparent;color:inherit;cursor:pointer;padding:7px 12px;font:inherit;font-size:14px}button:hover{background:#deebe5}#play{background:#00675d;color:white;border-color:#00675d}#step{font-variant-numeric:tabular-nums;font-weight:600}
+.side{display:flex;flex-direction:column}#list{overflow:auto;height:clamp(350px,58vh,600px);margin-top:7px;border-top:1px solid #becac8}#list button{display:grid;grid-template-columns:30px 1fr auto;align-items:center;text-align:left;width:100%;border-radius:0;border:none;border-bottom:1px solid #d6deda;padding:10px 6px;font-variant-numeric:tabular-nums}
+#list .current{background:#c9e7dd;color:#00584c;font-weight:bold}#list i{font-style:normal;font-size:12px;color:#54736e}#list .change i{font-weight:bold;color:#00675d}
+code{display:block;font:16px/1.4 Consolas,monospace;overflow-wrap:anywhere}summary{cursor:pointer}#response{color:#00584c;margin-top:9px}p{margin:7px 0}aside{background:white;padding:16px;border-radius:9px;margin-top:14px}#note{font-size:13px;color:#536464;margin-top:16px}details{font-size:14px;margin-top:8px;color:#415957}
+@media(max-width:800px){main{grid-template-columns:1fr}body{padding:14px}#list{height:230px}h1{font-size:22px}nav{gap:4px}button{padding:7px}#step{font-size:13px}}
+</style>
+<header><div><small id="meta"></small><h1>四物品分拣</h1></div><div><div class=flex><small>当前归位情况</small><b id=total></b></div><div id=items></div></div></header>
+<main><section>
+<article><figure><figcaption id=left></figcaption><div style="position:relative"><img alt="模型输入画面" id=before><div id=dot hidden></div></div></figure>
+<figure><figcaption id=right></figcaption><img alt="执行后的仿真画面" id=after></figure></article>
+<input type=range id=bar min=0 aria-label="决策序号">
+<nav><div><button id=play>播放</button> <button id=prev>上一步</button> <button id=next>下一步</button></div><span id=step></span><button id=switch>切换至腕部结果</button></nav>
+<aside><code id=command></code><div id=response></div><details open><summary>模型的观察记录</summary><p id=reason></p></details></aside>
+<p id=note>左图为模型决策时的原始视角。测深时的圆圈为事后标注。右图显示执行结果。归位判定来自仿真器，模型看不到计分。回放按决策切换，不代表真实速度。</p>
+</section>
+<div class=side><div class=flex><b>决策记录</b><small>动作后得分</small></div><div id=list></div></div></main>
+<script>
+const {actions:A,images,seed}=__EPISODE__;
+const el=id=>document.getElementById(id),bar=el('bar'),list=el('list');
+const labels={observe:'切换视角',query_depth:'查询深度',move_to:'移动夹爪',rotate:'旋转夹爪',open_gripper:'打开夹爪',close_gripper:'闭合夹爪',wait:'等待',finish:'结束'};
+const nums=['牛奶','面包','麦片','饮料罐'],image=f=>'data:image/png;base64,'+images[f];
+let index=0,wrist=false,timer=null;
+bar.max=A.length-1;el('meta').textContent=A[0].model+'  /  CODEX CLI  /  种子 '+seed;
+A.forEach((a,k)=>{
+ let b=document.createElement('button');b.onclick=()=>go(k);
+ [String(k+1).padStart(2,'0'),labels[a.name],a.reward.toFixed(2)].forEach((s,j)=>{let t=document.createElement(j===1?'span':'i');t.textContent=s;b.append(t)});
+ if(a.reward!==(A[k-1]?.reward??0))b.className='change';list.append(b);
+});
+function render(i){
+ index=Math.min(Math.max(i,0),A.length-1);bar.value=index;
+ const a=A[index],f=a.feedback||{},w=a.view.includes('eye_in_hand');
+ el('left').textContent='模型输入 · '+(w?'腕部':'外部');el('right').textContent='动作后 · '+(wrist?'腕部':'外部');
+ el('before').src=image(a.view);el('after').src=image(a.after[wrist?'robot0_eye_in_hand':'agentview']);
+ el('switch').textContent=wrist?'切换至外部结果':'切换至腕部结果';
+ const dot=el('dot');dot.hidden=a.name!=='query_depth'||!f.world_xyz;
+ if(!dot.hidden){dot.style.left=(a.args[0]+.5)/3.2+'%';dot.style.top=(a.args[1]+.5)/3.2+'%'}
+ el('step').textContent=(index+1)+' / '+A.length+'  ·  控制步 '+a.step;
+ el('command').textContent=a.name+'('+a.args.join(', ')+')';
+ el('reason').textContent=a.evidence;
+ let s=f.error?'未执行 · '+f.error:f.world_xyz?'测深 '+f.depth_m.toFixed(3)+' m · 表面点 ('+f.world_xyz.map(x=>x.toFixed(4)).join(', ')+') m':f.steps?'执行 '+f.steps+' 步 · 末端位置误差 '+(f.position_error_m*1000).toFixed(1)+' mm':labels[a.name];
+ el('response').textContent=s+'  ·  推理用时 '+a.seconds.toFixed(1)+' s';
+ el('total').textContent=Math.round(a.reward*4)+' / 4';
+ el('items').replaceChildren();
+ if(a.parts)nums.forEach((x,j)=>{let span=document.createElement('span');span.textContent=(a.parts[j]?'✓ ':'')+x;span.className=a.parts[j]?'ok':'';el('items').append(span)});
+ Array.from(list.children).forEach((b,k)=>b.classList.toggle('current',k===index));
+ let b=list.children[index],r=b.getBoundingClientRect(),v=list.getBoundingClientRect();
+ if(r.top<v.top||r.bottom>v.bottom)list.scrollTop+=r.top-v.top-v.height/2+r.height/2;
+ if(index===A.length-1)stop();
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent=index===A.length-1?'重播':'播放'}
+function go(i){render(i);stop()}
+bar.oninput=()=>go(+bar.value);el('prev').onclick=()=>go(index-1);el('next').onclick=()=>go(index+1);
+el('switch').onclick=()=>{wrist=!wrist;render(index)};
+el('play').onclick=()=>{if(timer)return stop();if(index===A.length-1)render(0);el('play').textContent='暂停';timer=setInterval(()=>render(index+1),1450)};
+document.onkeydown=e=>{if(e.target===bar)return;if(e.key==='ArrowLeft')go(index-1);if(e.key==='ArrowRight')go(index+1)};
+go(A.length-1);
+</script></html>

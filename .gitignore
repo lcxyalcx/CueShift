@@ -1,0 +1,40 @@
+# Local environments and external sources
+.venv/
+.venv*/
+.vendor/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Model and simulator outputs (can contain prompts and evaluation truth)
+runs/
+outputs/
+*.log
+*.jsonl
+*.npz
+controls.csv
+MUJOCO_LOG.TXT
+
+# Credentials and developer state
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+*.secrets.*
+auth.json
+credentials*.json
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+/docs/images/cue-switch.gif
