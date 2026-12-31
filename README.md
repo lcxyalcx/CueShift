@@ -8,12 +8,21 @@ CueShift is a closed-loop benchmark for multimodal agents controlling a simulate
 
 ## Run two trials without a model
 
-Use Git, [uv](https://docs.astral.sh/uv/), Python 3.11 and an OpenGL session. The first run installs the locked dependencies. On headless Linux, start an X server such as Xvfb or use a working MuJoCo EGL installation.
+Use Git, [uv](https://docs.astral.sh/uv/), Python 3.11 and an OpenGL session. The first run installs the locked dependencies. For a headless Ubuntu 24.04 machine, follow the Linux setup below.
 
 ~~~sh
 git clone https://github.com/lcxyalcx/CueShift.git
 cd CueShift
 uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
+~~~
+
+On **headless Ubuntu**, install Mesa and Xvfb, then use this command from the cloned directory in place of the last line above. Setting `MUJOCO_GL=glx` keeps robosuite on the virtual X display.
+
+~~~sh
+sudo apt-get update
+sudo apt-get install -y xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libglfw3
+export MUJOCO_GL=glx LIBGL_ALWAYS_SOFTWARE=1
+xvfb-run -a uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
 ~~~
 
 Open **`runs/quickstart/replay.html`** in a browser. Inspect the beacon at pickup, then compare the landing positions. The reference controller uses simulator state to verify that each task can be solved. The run needs no API key. Omit `--out` for a fresh timestamped folder on later runs.

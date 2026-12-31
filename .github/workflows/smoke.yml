@@ -16,19 +16,20 @@ jobs:
     timeout-minutes: 15
     env:
       LIBGL_ALWAYS_SOFTWARE: "1"
-      MUJOCO_GL: glfw
+      # robosuite overrides glfw with EGL on Linux. glx keeps the Xvfb display.
+      MUJOCO_GL: glx
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install the renderer and locked environment
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libglfw3
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libglfw3
           python -m pip install uv
           uv sync --locked
       - name: Check a local cue change

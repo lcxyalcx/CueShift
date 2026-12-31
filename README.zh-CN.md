@@ -8,12 +8,21 @@ CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械
 
 ## 不用密钥，先跑一组
 
-准备 Git、[uv](https://docs.astral.sh/uv/)、Python 3.11 和可用的 OpenGL 环境。无显示器的 Linux 服务器可以用 Xvfb，或事先配置好 MuJoCo EGL 渲染。
+准备 Git、[uv](https://docs.astral.sh/uv/)、Python 3.11 和可用的 OpenGL 环境。无显示器的 Ubuntu 24.04 服务器可用下方的 Linux 命令。
 
 ~~~sh
 git clone https://github.com/lcxyalcx/CueShift.git
 cd CueShift
 uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
+~~~
+
+在**无显示器的 Ubuntu** 上，克隆仓库并进入目录后，把上面最后一行换成以下命令。`MUJOCO_GL=glx` 让 robosuite 使用虚拟显示器。
+
+~~~sh
+sudo apt-get update
+sudo apt-get install -y xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libglfw3
+export MUJOCO_GL=glx LIBGL_ALWAYS_SOFTWARE=1
+xvfb-run -a uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/quickstart
 ~~~
 
 用浏览器打开 **`runs/quickstart/replay.html`**，比较抬起前后的灯色和最终落点。默认参考脚本使用仿真真值验证任务是否可解，不调用模型。再次运行时可去掉 `--out`，让程序按时间创建新目录。
