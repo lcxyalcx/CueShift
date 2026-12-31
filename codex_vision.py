@@ -9,10 +9,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from challenges import LIMITS
+from challenges import LIMITS as BASE_LIMITS
 from engine import FIELDS, TASKS
 from planners import PROMPT
+from stress_suite import LIMITS as STRESS_LIMITS
 
+LIMITS = {**BASE_LIMITS, **STRESS_LIMITS}
 MODEL = os.environ.get("CUESHIFT_CODEX_MODEL") or "gpt-6.3-astra"
 FLAGS = [
     "exec",

@@ -2,7 +2,10 @@
 
 import re
 
-from challenges import PAIRS
+from challenges import PAIRS as ORIGINAL
+from stress_suite import PAIRS as STRESS
+
+PAIRS = ORIGINAL + STRESS
 
 ROBOT = {"camera", "xyz", "quat_xyzw", "joints", "fingers"}
 FORBIDDEN = re.compile(

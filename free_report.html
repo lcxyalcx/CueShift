@@ -1,0 +1,151 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CueShift Free16 · GPT 视觉闭环评测</title>
+<style>
+:root{--ink:#142f46;--gray:#476077;--blue:#13579e;--orange:#b7480b;--line:#d1dfe9;--tint:#f1f6fa}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.72;font-size:15px;font-variant-numeric:tabular-nums}main{max-width:1180px;margin:auto;padding:32px 40px 66px}header{border-top:6px solid var(--blue);padding-top:18px}b,strong{font-weight:700}small,p{color:var(--gray)}p{margin:8px 0 15px}h1,h2,h3{line-height:1.38}h1{font-size:clamp(24px,3vw,36px);margin:10px 0 12px}h2{margin:36px 0 12px;font-size:22px;padding-top:21px;border-top:1px solid var(--line)}h3{font-size:17px;margin:16px 0 5px}a{color:var(--blue)}.split{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}button,select{border:1px solid #a4bccc;padding:7px 13px;border-radius:6px;background:white;color:var(--ink);font:inherit;cursor:pointer}button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}.blue{color:var(--blue)}.orange{color:var(--orange)}
+.grid{display:grid;grid-template-columns:45% 55%;align-items:center}.stats{padding:17px;background:var(--tint);display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.stats div{padding:0 13px}.stats b{display:block;font-size:21px}.stats span{white-space:nowrap;margin-right:14px}
+svg{display:block;width:100%;height:auto}table{border-spacing:0;border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}th{background:var(--tint);color:var(--gray);font-size:13px}td.num,th.num{text-align:right;white-space:nowrap}td small{display:block;font-size:12px}tr.total{background:var(--tint);font-weight:bold}
+#scores td.num{font-size:16px;font-weight:bold}.scroll{overflow:auto}.scroll table{min-width:640px}.muted{font-size:13px;color:var(--gray)}.note{background:var(--tint);border-left:4px solid var(--blue);padding:14px 18px;margin:16px 0}summary{font-weight:bold;cursor:pointer;color:var(--blue)}details{margin-top:18px}code{color:var(--ink)}.break{break-inside:avoid}.ref{margin-top:25px;border-top:1px solid var(--line);padding-top:15px}.bad{color:#9e3409;font-weight:bold}.controls{margin:18px 0}
+@media(max-width:860px){main{padding:22px 16px}.grid{display:block}svg{max-width:510px;margin:auto}.stats{grid-template-columns:1fr}.stats div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.stats b{font-size:17px}td,th{padding:9px 5px}#scores td.num{font-size:14px}.bar{gap:6px}button{padding:6px 10px}}
+@media print{main{padding:0}.controls,button,select{display:none}.scroll{overflow:visible}.grid{display:grid}tr,.stats,svg{break-inside:avoid}*{print-color-adjust:exact}}
+
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.case{border:1px solid var(--line);padding:14px;border-radius:8px;overflow-wrap:anywhere}
+.case img{width:320px;max-width:100%;display:block;border-radius:3px;margin:16px auto 8px}
+.case code{display:block;font-weight:bold;background:var(--tint);padding:8px 10px}
+#case,.case select{max-width:100%}
+.case select{font:14px ui-monospace,monospace}
+.case p{font-size:14px}
+#atoms button{color:#13579e;padding:1px 7px;border-color:var(--line)}
+#atoms td:nth-child(2){min-width:170px}
+#atoms td:nth-child(n+3){min-width:100px}
+#atoms td.num{font-weight:bold}
+#atoms td:first-child{min-width:84px}
+#summary p{margin:4px 0}
+@media(max-width:720px){.pair{display:block}.case{margin-top:12px}.stats div{padding:0 4px}.stats span{margin-right:4px}}
+
+td.score{font-size:15px;font-weight:700;background:var(--tint)}
+.pill{padding:3px 5px;display:inline-block;border-radius:4px;min-width:32px;text-align:center;font-size:13px;margin:0 3px 3px 0;font-weight:bold;cursor:pointer;border:none}
+.good{background:#def0e6;color:#0b6248}.miss{background:#fbe5d7;color:#933409}.na{background:#e9eef3;color:#506073}.case h3{margin:6px 0}.case code{white-space:pre-wrap;}
+.cal{font-size:13px}.frames{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.frames button{padding:4px 8px;line-height:1.2;font-size:13px}
+#rows td{padding:8px 7px}#rows tr:nth-child(4n+2){border-top:2px solid #a6bdce}
+details summary{cursor:pointer}.refs{font-size:13px}#case{min-width:230px}.ap{display:flex;gap:8px}
+</style><main>
+<header><div class="split"><b class="blue">CueShift　/　Free16</b><small>2026.12.31　·　gpt-6.3-astra　·　Codex CLI</small></div>
+<h1>取消一键抓取后，GPT 能独立完成哪些操作？</h1>
+<p>4 组任务，16 个成对场景，32 局物理闭环。每局只有固定简报，GPT 自主组合水平移动、升降、旋转、开合夹爪与等待。每次请求最多执行 3 条基础动作，中途不插入新图。两种模式的指令、初始画面、动作词表、预算和裁判相同。</p></header>
+<div class="split controls"><div class="bar"><button id="proc">全部任务机会</button><button id="acc">双方均触发</button></div><div class="bar"><a href="#evidence">逐步回放</a><a href="#items">16 项判据</a><a href="#method">评分方法</a></div></div>
+<div class="grid"><div><div style="text-align:center"><b class="blue">○　Agent2Act　实线</b>　　 <b class="orange">◆　OpenSkyDive　虚线</b></div>
+<svg id="radar" viewBox="0 0 490 391" role="img" aria-label="五维雷达图，从中心零分至外圈二十分，精确分值见表格"></svg></div>
+<div><table id="scores"></table><p class="muted" id="caption"></p></div></div>
+<div class="stats" id="stats"></div><div class="note" id="summary"></div>
+
+<h2>从物理达标到全项通过</h2>
+<p>“物理达标”取自场景裁判，已含场景的禁区和稳定性约束。“严格完成”还要求无额外违规并在预算内正式结束。“全项通过”要求严格完成且本局四项判据都通过。每组每种模式各 4 局。</p>
+<div class="scroll"><table id="tasks"></table></div>
+<h3>执行与复核</h3><div class="scroll"><table id="cost"></table></div>
+<p class="muted">基础动作不含换视角、业务申报、终止与复核。预算耗尽表示没有执行结束动作。复核是框架请求模型进一步确认的次数，最后一次可能用尽预算。</p>
+<h3>严格完成时的预算余量</h3><p>按实跑轨迹，统计还剩至少 0 至 4 次请求就已严格完成的局数。不会假定在更少预算下模型仍会作出相同选择。</p>
+<div class="scroll"><table id="slack"></table></div><details><summary>相同场景内，谁用了更少的请求</summary><div id="paircost"></div></details>
+<h2>16 个配对场景</h2>
+<p><span class="pill good">✓</span>通过　<span class="pill miss">×</span>未通过　<span class="pill na">—</span>前置条件未触发　　点击格子查看对应步骤。每行末尾显示严格完成情况和请求数。</p>
+<div class="scroll"><table id="rows"></table></div>
+<h2 id="evidence">逐步回放</h2>
+<div class="bar controls"><b>事件对照</b><button id="signal">看见变灯后</button><button id="drop">第二次滑落后</button><button id="blocked">开爪失灵后</button><button id="ticket">夜班工单结束复核</button></div>
+<div class="bar"><select id="case" aria-label="选择配对任务"></select><button id="prev">两侧上一步</button><button id="next">两侧下一步</button><button id="end">两侧最后一步</button></div>
+<p class="muted">原图来自该轮请求发出时的相机。白圈是展示时叠加的点击位置。可分别切换两侧步数。指令执行后的新观测见下一步，摘录的解释来自模型输出。</p>
+<div class="pair"><div class="case" id="left"></div><div class="case" id="right"></div></div>
+<h2 id="items">16 项原子能力</h2>
+<p>每项有 4 个预定机会。表中另列实际触发后的通过数与触发数，及同一种子下 A、B 条件均通过的组数。点击编号定位得分有差异或未通过的场景。</p>
+<div class="scroll"><table id="atoms"></table></div>
+<h2 id="method">评分与局限</h2>
+<p>主分衡量整条任务链中实际展现的能力。每项通过数除以 4，维度内等权平均再乘 20，五维相加为百分制。首次证据确定后不再追补。未触发不贡献主分，和触发后答错分列。对照视图仅保留双方均触发该项的场景，缺少共同观测的项不插补。请求成本和总任务完成率另报，不再给某个维度加减分。</p>
+<p>跨视角的登记、目标选择和路线预测有明确作答。技能前提和结果核验依据实际动作推断，不足以证明模型内部的推理过程。一次请求可含多条动作，因此盲目继续搬运也可能碰巧正确。任务含多个联合变化，不能将效应归因于某个变化。每个条件每种模式只运行一次。</p>
+<p>Agent2Act 的直接循环保留动作、参数与反馈。OpenSkyDive 通过 LiveBrain.ask 运行，保留模型的观察描述，增加验证说明和结束复核。两者通过同一 Codex CLI 调用 GPT，未使用 Direct API。报告比较两套完整实现，未单独测量历史描述或复核机制的因果效应。</p>
+<p id="audit"></p><p class="ref muted">CueShift　·　MuJoCo 3.3.7 / robosuite 1.5.2 / Panda / OSC_POSE　·　图表流程参考 <a href="https://arxiv.org/abs/2609.00065">Scientific Agent Skills</a>。所有帧和数值内嵌，可离线查看。</p>
+</main><script>
+const data=DATA_HERE;
+const $=s=>document.querySelector(s),seq=[0,1,2,3,4],modes=['agent2act','openskydive'],names=['Agent2Act','OpenSkyDive'],colors=['blue','orange'],fmt=x=>x==null?'缺测':x.toFixed(2),fraction=(x,y)=>y?x+' / '+y:'缺测',yes=n=>n?'是':'否';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+
+let idx=[0,0],metric='achieved';
+function plot(v){
+ const center=[245,214],p=(i,r)=>[245+Math.sin(2*Math.PI*i/5)*r,214-Math.cos(2*Math.PI*i/5)*r],
+ points=(values)=>seq.map(i=>p(i,values[i]*7.1).join(',')).join(' ');
+ let b='';
+ for(let h of [5,10,15,20])b+='<polygon points="'+points(seq.map(i=>h))+'" fill="none" stroke="#bfd0dd" stroke-width="1.2"/>';
+ seq.forEach(i=>{let [x,y]=p(i,142);b+='<path d="M245 214L'+x+' '+y+'" stroke="#c8d7e4"/>';});
+ [0,5,10,15,20].forEach(h=>b+='<text x="232" y="'+(218-7.1*h)+'" font-size="12" text-anchor="end" fill="#425E72">'+h+'</text>');
+ [[245,43,'middle'],[402,175,'start'],[347,366,'middle'],[143,366,'middle'],[88,175,'end']].forEach(([x,y,a],i)=>b+='<text fill="#142f46" x="'+x+'" y="'+y+'" font-weight="bold" font-size="16" text-anchor="'+a+'">'+data.dims[2*i].dim+'</text>');
+ v.forEach((s,k)=>{if(s.includes(null)){s.forEach((n,i)=>{let m=(i+1)%5;if(n!=null&&s[m]!=null){let a=p(i,7.1*n),z=p(m,7.1*s[m]);b+='<path d="M'+a.join(' ')+'L'+z.join(' ')+'" fill="none" stroke="'+(k?'#bd490b':'#13579e')+'" stroke-width="3" stroke-dasharray="'+(k?'10 6':'none')+'"/>';}});return;}b+='<polygon points="'+points(s)+'" fill="none" stroke="'+(k?'#bd490b':'#13579e')+'" stroke-width="'+(k?3:4)+'" stroke-dasharray="'+(k?'10 6':'none')+'"/>';});
+ v.forEach((s,k)=>s.forEach((n,i)=>{if(n==null)return;const [x,y]=p(i,7.1*n);b+=k?'<rect x="'+(x-4)+'" y="'+(y-4)+'" width="8" height="8" transform="rotate(45 '+x+' '+y+')" fill="#bd490b"/>':'<circle cx="'+x+'" cy="'+y+'" r="7" fill="white" stroke="#13579e" stroke-width="2.8"/>'}));
+ $('#radar').innerHTML=b;
+}
+
+function figures(){
+ const pts=modes.map(m=>data.dims.filter(d=>d.mode===m).map(d=>d[metric])),s=modes.map(m=>data.summary[m]);
+ plot(pts);
+ $('#scores').innerHTML='<tr><th>维度 / 原子项数</th><th class="num blue">Agent2Act</th><th class="num orange">OpenSkyDive</th></tr>'+seq.map(i=>'<tr><td>'+data.dims[2*i].dim+' · '+data.dims[2*i].atoms+'</td>'+pts.map((p,k)=>'<td class="num '+colors[k]+'">'+fmt(p[i])+'</td>').join('')+'</tr>').join('')+'<tr class="total"><td>合计 / 100</td>'+s.map((r,k)=>'<td class="num '+colors[k]+'">'+fmt(r[metric])+'</td>').join('')+'</tr>';
+
+ $('#caption').textContent=metric==='achieved'?'主图每项有 4 次任务机会。前置步骤没完成时，该项没有获得分数。':'对照图只取同场景且双方都触发该判据的回合。缺失维度不连线。';
+ $('#proc').setAttribute('aria-pressed',metric==='achieved');$('#acc').setAttribute('aria-pressed',metric==='matched');
+}
+const pairkey=t=>[t.family,t.condition,t.seed].join('-'),keys=f=>data.spec.filter(q=>q[3]===f).map(q=>q[0]);
+const pill=(e,k)=>'<button data-pair="'+pairkey(e)+'" data-item="'+k+'" class="pill '+(e[k]==null?'na':e[k]?'good':'miss')+'">'+k+' '+(e[k]==null?'—':e[k]?'✓':'×')+'</button>';
+const rowCells=(values)=>values.map(x=>'<td class="num">'+x+'</td>').join('');
+const header=(values)=>'<tr>'+values.map(h=>'<th>'+h+'</th>').join('')+'</tr>';
+function refresh(){
+ figures();
+ const s=modes.map(m=>data.summary[m]),t=data.audit.totals;
+ $('#stats').innerHTML=[['物理达标','physics'],['严格完成','strict'],['全项通过','clean']].map(([label,k])=>'<div>'+label+'<b>'+s.map((r,i)=>'<span class="'+colors[i]+'">'+(i?'◆ ':'○ ')+r[k]+' / 16</span>').join('')+'</b></div>').join('');
+ const a=data.atoms.filter((r,i)=>i%2===0&&r.correct!==data.atoms[i+1].correct).sort((r,z)=>Math.abs(data.atoms[data.atoms.indexOf(z)+1].correct-z.correct)-Math.abs(data.atoms[data.atoms.indexOf(r)+1].correct-r.correct));
+ const full=data.atoms.filter((r,i)=>i%2===0&&r.correct===4&&data.atoms[i+1].correct===4);
+ $('#summary').innerHTML='<p><b>差异集中在哪些项目</b>　'+(a.length?'通过次数不同的有 '+a.length+' 项，包括 '+a.map(r=>r.code+' '+r.atom).join('、')+'。':'双方 16 项通过次数相同。')+full.length+' 项在两种模式下均为 4/4。</p><p>'+s.map((r,i)=>names[i]+' 在 64 个预定机会中通过 '+r.hits+' 次，未触发 '+(64-r.opportunities)+' 次').join('。')+'。</p>';
+ const stalled=data.episodes.filter(e=>e.mode===modes[1]&&e.physics&&!e.strict);
+ if(stalled.length)$('#summary').innerHTML+='<p>OpenSkyDive 有 '+stalled.length+' 局物理达标后未能严格完成，其中 '+stalled.filter(e=>e.attempted_finish>0&&!e.accepted).length+' 局提交过结束申请但未获放行，'+stalled.filter(e=>e.attempted_finish===0).length+' 局没有提交结束申请。F3 终止判据只在连续脱抓任务中测量，不能代表其他三组的结束表现。</p>';
+ $('#tasks').innerHTML=header(['任务','模式','物理达标','严格完成','全项通过','判据通过','请求数'])+Object.entries(data.families).map(([f,title])=>modes.map((m,i)=>{const g=data.by_task.find(r=>r.mode===m&&r.family===f);return '<tr><td>'+(i?'':title)+'</td><td class="'+colors[i]+'">'+names[i]+'</td>'+rowCells([g.physics,g.strict,g.clean,fraction(g.hits,16),g.calls])+'</tr>'}).join('')).join('');
+ $('#cost').innerHTML=header(['模式','模型请求','基础动作','切换视角','拒绝次数','结束复核','耗尽预算 / 局','控制步'])+s.map((r,i)=>'<tr><td class="'+colors[i]+'">'+names[i]+'</td>'+rowCells([r.calls,r.motor,r.views,r.rejected,r.reviews,r.exhausted,r.steps])+'</tr>').join('');
+ $('#slack').innerHTML=header(['模式',...seq.map(i=>'至少剩 '+i+' 次')])+s.map((r,i)=>'<tr><td class="'+colors[i]+'">'+names[i]+'</td>'+rowCells(data.headroom.filter(t=>t.mode===modes[i]).map(t=>fraction(t.completed,t.total)))+'</tr>').join('');
+ const both=data.episodes.filter(t=>t.mode===modes[0]&&t.strict).map(t=>[t,data.episodes.find(e=>e.mode===modes[1]&&pairkey(e)===pairkey(t))]).filter(([a,b])=>b.strict);
+ const wins=(f)=>[both.filter(([a,b])=>f(a)<f(b)).length,both.filter(([a,b])=>f(a)===f(b)).length,both.filter(([a,b])=>f(a)>f(b)).length];
+ $('#paircost').innerHTML='<p>只比较双方都严格完成的 '+both.length+' 对。第一行包含复核，第二行剔除所有结束提议，只计观察、申报和实际操作请求。第三行仅看动作总量。只用成功对会排除更困难的失败场景，需结合完整结果解读。</p><div class="scroll"><table>'+header(['计数口径','Agent2Act 较少','相同','OpenSkyDive 较少'])+[['模型请求',e=>e.calls],['除结束提议以外',e=>e.calls-e.attempted_finish],['基础动作',e=>e.motor],['仿真控制步',e=>e.steps]].map(([l,f])=>'<tr><td>'+l+'</td>'+rowCells(wins(f))+'</tr>').join('')+'</table></div>';
+ $('#rows').innerHTML=header(['场景','条件 · 种子',...names])+data.episodes.filter(r=>r.mode===modes[0]).map((r,j)=>'<tr><td>'+(j%4?'':data.families[r.family])+'</td><td>'+r.condition+' · '+r.seed+'</td>'+data.episodes.filter(t=>pairkey(t)===pairkey(r)).map(e=>'<td>'+keys(e.family).map(k=>pill(e,k)).join('')+'<small>'+(e.strict?'完成':'未完成')+' · '+e.calls+' 次</small></td>').join('')+'</tr>').join('');
+ $('#atoms').innerHTML=header(['维度','原子能力及判据',...names])+data.spec.map(([code,dim,cn,f,rule],i)=>'<tr><td>'+dim+'</td><td><button data-code="'+code+'">'+code+'</button> <b>'+cn+'</b><small>'+rule+'</small></td>'+data.atoms.slice(2*i,2*i+2).map((r,k)=>'<td class="num '+colors[k]+'">'+fraction(r.correct,r.n)+'<small>触发后 '+fraction(r.correct,r.triggered)+'<br>双过 '+fraction(r.both,r.pairs)+'</small></td>').join('')+'</tr>').join('');
+ $('#case').innerHTML=data.episodes.filter(e=>e.mode===modes[0]).map(e=>'<option value="'+pairkey(e)+'">'+data.families[e.family]+' · 条件 '+e.condition+' · 种子 '+e.seed+'</option>').join('');
+ const go=(c,key)=>{jump(c,key);$('#evidence').scrollIntoView()};
+ document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>go(b.dataset.code));
+ document.querySelectorAll('[data-pair]').forEach(b=>b.onclick=()=>go(b.dataset.item,b.dataset.pair));
+ $('#audit').textContent='输入核验　共 '+t.verified_requests+' 次真实模型请求，已逐一比对画面、机器人状态、历史和反馈。16 对首帧及初态匹配，32 局完成离线重放。模型没有获得物体真实坐标、判定标签或分割图。像素测深只在运动控制层使用。';
+ jump(a.length?a[0].code:'S3');
+}
+function jump(code,key){
+ const members=data.episodes.filter(t=>code in t);
+ const t=members.find(t=>members.some(u=>pairkey(u)===pairkey(t)&&u[code]!==t[code]))||members.find(t=>t[code]===0)||members[0];
+ const id=key||pairkey(t);
+ $('#case').value=id;
+ idx=modes.map(m=>{const a=data.answers[id+'-'+m],i=a.findIndex(p=>code in p.marks);return i<0?a.length-1:i});show()
+}
+function show(){
+ modes.forEach((m,i)=>{
+  const e=data.episodes.find(t=>t.id===$('#case').value+'-'+m),steps=data.answers[e.id],el=i?$('#right'):$('#left');
+  idx[i]=Math.min(steps.length-1,Math.max(0,idx[i]));
+  let c=steps[idx[i]];
+  const marks=Object.entries(c.marks).map(([k,v])=>k+' '+(v?'正确':'错误')).join('　');
+  let xy=c.name==='program'?c.args.find(q=>typeof q==='string'&&/^xy /i.test(q.trim())):null;
+  let point=(c.name==='register'||c.name==='track'||xy)?0:-1;
+  let [x,y]=xy?xy.trim().split(/\s+/).slice(1).map(Number):c.name==='register'?c.args.slice(2,4):c.args;
+  let reticle='';
+  if(point>=0&&Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<320&&y>=0&&y<320)reticle='<circle cx="'+x+'" cy="'+y+'" r="6" stroke="black" stroke-width="2.4" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="6" stroke="white" stroke-width="1.4" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="1.3" fill="magenta"/>';
+  el.innerHTML='<div class="split"><b class="'+colors[i]+'">'+names[i]+'</b><select aria-label="'+names[i]+' 选步">'+steps.map((p,j)=>'<option '+(j===idx[i]?'selected':'')+' value="'+j+'">'+(j+1)+' / '+steps.length+'　'+esc(p.name)+'</option>').join('')+'</select></div><p>物理达标 '+yes(e.physics)+'　严格完成 '+yes(e.strict)+'　复核 '+e.reviews+' 次</p><div class="frames">'+steps.map((s,k)=>'<button type="button" title="'+esc(s.name)+'" aria-pressed="'+(k===idx[i])+'" data-n="'+k+'">'+(k+1)+'</button>').join('')+'</div><div style="position:relative;width:320px;max-width:100%;margin:auto"><img alt="本轮 RGB 观测" src="data:image/png;base64,'+data.pics[c.image]+'"><svg style="position:absolute;inset:0;pointer-events:none" viewBox="0 0 320 320">'+reticle+'</svg></div><small>'+(c.robot.camera==='agentview'?'外部':'腕部')+'相机 · 控制步 '+c.step+(reticle?' · 圆圈为报告叠加的点选位置':'')+'</small><p class="cal">夹爪中心离桌 '+((c.robot.xyz[2]-.8)*1000).toFixed(1)+' mm　指间距 '+(c.robot.fingers.reduce((s,v)=>s+Math.abs(v),0)*1000).toFixed(1)+' mm</p><code>'+esc(c.name+'('+c.args.map(a=>JSON.stringify(a)).join(', ')+')')+'</code><small>'+esc(c.feedback)+'</small><b>'+esc(marks)+'</b><p>'+esc(c.evidence)+'</p>'+(c.review?'<details open><summary>结束复核</summary><p>'+esc(c.review)+'</p></details>':'')+'<details><summary>本次任务简报</summary><p>'+esc(c.brief)+'</p></details><details><summary>上一步的模型可见记录</summary><p>'+esc(c.last?JSON.stringify(c.last):'首步没有历史动作')+'</p></details><p class="muted">本局判据　'+data.spec.filter(r=>r[3]===e.family).map(([k])=>k+' '+(e[k]==null?'未触发':e[k]?'✓':'×')).join('　')+'<br>请求预算　'+e.calls+' / '+e.budget+(e.violations?'<br>裁判记录　'+esc(e.violations):'')+'</p>';
+  el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{idx[i]=+b.dataset.n;show()});
+  el.querySelector('select').onchange=ev=>{idx[i]=+ev.target.value;show()};
+ });
+}
+
+$('#proc').onclick=()=>{metric='achieved';figures()};$('#acc').onclick=()=>{metric='matched';figures()};
+$('#case').onchange=()=>{idx=[0,0];show()};$('#next').onclick=()=>{idx=idx.map(j=>j+1);show()};$('#prev').onclick=()=>{idx=idx.map(j=>j-1);show()};
+$('#end').onclick=()=>{idx=[99,99];show()};
+for(const [key,pair,a,b] of [['signal','sense-B-70',8,9],['drop','feedback-B-71',5,5],['blocked','feedback-B-71',8,9],['ticket','dispatch-B-70',9,10]]){
+ $('#'+key).onclick=()=>{$('#case').value=pair;idx=[a-1,b-1];show()};
+}
+refresh();
+</script></html>

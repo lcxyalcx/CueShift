@@ -6,6 +6,12 @@
 
 CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. Each pair starts with the same robot pose and object layout. One condition changes, such as the visibility of a mark, a gripper failure, or the lifetime of a signal. The evaluator checks what happened along the way as well as where the objects ended up.
 
+## Control and evaluation modules
+
+[Architecture and offline tests](docs/EVIDENCE16.md) · [Hard16](docs/HARD16.zh-CN.md) · [Free16](docs/FREE16.zh-CN.md) · [Precision16](docs/PRECISION16.zh-CN.md)
+
+The task runner isolates visual decisions from the simulation judge. Evidence16 scores recorded decisions locally. Run `uv run --locked python test_evidence16.py` to check the rubric with synthetic inputs.
+
 ## Run two trials without a model
 
 Use Git, [uv](https://docs.astral.sh/uv/), Python 3.11 and an OpenGL session. The first run installs the locked dependencies. For a headless Ubuntu 24.04 machine, follow the Linux setup below.
@@ -49,6 +55,10 @@ uv run --locked python gallery.py runs/lab
 ~~~
 
 Open `runs/lab/lab.html` alongside `contrast.md`. The negative controls reuse an unchanged plan or swap the destinations of two opposite-cue trials. A failure on these checks helps identify whether the evaluator detects a particular mistake. [Scoring, budgets, and calibration checks](docs/BENCHMARK.md) explain how to interpret them.
+
+## Four stress tests
+
+The [stress protocol](docs/STRESS.md) adds a mandatory observation pause, a moving exclusion zone, repeated lateral slips and a tighter decision budget. Run `uv run --locked python run.py --stress --seeds 42 43` for an offline feasibility check. The original five pairs remain available through `--contrast`.
 
 ## Compare two planning loops
 

@@ -37,4 +37,15 @@ credentials*.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local analysis and publication assets
+/docs/results/
+/evidence16_report.py
+/free_case.py
+/free_signal.py
+/precision_summary.py
+/precision_findings.py
+/precision_pack.py
+/hard_pack.py
+/free_pack.py
 /docs/images/cue-switch.gif

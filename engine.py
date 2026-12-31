@@ -9,6 +9,7 @@ from PIL import Image
 from robosuite.utils import camera_utils as cam
 from scipy.spatial.transform import Rotation as R
 
+import stress_suite
 from challenges import PROBES, Judge, TableProbe
 
 VIEWS = ("agentview", "robot0_eye_in_hand")
@@ -28,7 +29,7 @@ CLASSIC = {
     "PickPlace": "Sort Milk, Bread, Cereal, Can into the matching four target bins and retreat.",
     "NutAssembly": "Fit the square and round nuts onto their matching pegs and retreat.",
 }
-TASKS = {**CLASSIC, **PROBES}
+TASKS = {**CLASSIC, **PROBES, **stress_suite.TASKS}
 
 
 def validate(name, args, xyz):
@@ -72,7 +73,10 @@ class Control:
         self.task, self.path = task, path
         random.seed(seed)
         np.random.seed(seed)
-        factory = TableProbe if task in PROBES else suite.make
+        module = stress_suite.registry.get(task)
+        factory = (
+            module.Scene if module else (TableProbe if task in PROBES else suite.make)
+        )
         self.e = factory(
             task,
             robots="Panda",
@@ -86,7 +90,11 @@ class Control:
         )
         try:
             self.o = self.e.reset()
-            self.judge = Judge(self.e) if task in PROBES else None
+            self.judge = (
+                module.Judge(self.e)
+                if module
+                else (Judge(self.e) if task in PROBES else None)
+            )
             assert self.e.robots[0].part_controllers["right"].name == "OSC_POSE"
             self.g = -1
             self.target = self.xyz()
@@ -157,6 +165,8 @@ class Control:
     def act(self, name, *args):
         self.record(proposed=[name, *args])
         try:
+            if hasattr(self.judge, "before_action"):
+                self.judge.before_action(self, name, args)
             validate(name, args, self.xyz())
         except ValueError as exc:
             self.record(rejected=str(exc))

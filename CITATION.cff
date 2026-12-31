@@ -4,7 +4,7 @@ title: "CueShift"
 type: software
 authors:
   - name: "CueShift contributors"
-version: 0.1.0
+version: 0.2.0
 license: Apache-2.0
 repository-code: "https://github.com/lcxyalcx/CueShift"
 abstract: "A paired simulation benchmark for multimodal robot agents that evaluates active viewing, goal changes, grasp recovery, path constraints and cue memory."

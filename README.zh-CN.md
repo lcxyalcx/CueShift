@@ -6,6 +6,12 @@
 
 CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械臂。每组任务从相同布局出发，只改变一个条件。评测器同时检查动作过程和最终结果。
 
+## 控制架构与测试
+
+[架构与离线测试](docs/EVIDENCE16.md) · [Hard16](docs/HARD16.zh-CN.md) · [Free16](docs/FREE16.zh-CN.md) · [Precision16](docs/PRECISION16.zh-CN.md)
+
+任务运行器隔离模型视觉决策和仿真裁判。Evidence16 在本地复评已记录的动作。运行 `uv run --locked python test_evidence16.py` 可用合成输入检查评分规则。
+
 ## 不用密钥，先跑一组
 
 准备 Git、[uv](https://docs.astral.sh/uv/)、Python 3.11 和可用的 OpenGL 环境。无显示器的 Ubuntu 24.04 服务器可用下方的 Linux 命令。
@@ -49,6 +55,10 @@ uv run --locked python gallery.py runs/lab
 ~~~
 
 打开 `runs/lab/lab.html` 查看基础动作、反例和调整后的策略。查看 `contrast.md` 核对分项得分。反例检验裁判能否识别特定错误，不能替代真实模型评测。详情见[任务规则与校验方法](docs/BENCHMARK.zh-CN.md)。
+
+## 四组压力测试
+
+[新版评测协议](docs/STRESS.zh-CN.md)增加了首轮限行与熄灯、移位禁区、连续偏移脱抓和严格请求预算。运行 `uv run --locked python run.py --stress --seeds 42 43` 可离线检查可解性。原来的五组任务仍用 `--contrast`。
 
 ## 对照两种决策模式
 

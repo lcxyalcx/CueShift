@@ -8,9 +8,11 @@ import os
 import urllib.parse
 import urllib.request
 
-from challenges import LIMITS
+from challenges import LIMITS as BASE_LIMITS
 from engine import FIELDS, TASKS
+from stress_suite import LIMITS as STRESS_LIMITS
 
+LIMITS = {**BASE_LIMITS, **STRESS_LIMITS}
 PROMPT = """Control a simulated Panda. One action per decision. RGB 320x320, pixels from top left.
 observe(camera) selects agentview or robot0_eye_in_hand. query_depth(x,y) returns depth and world XYZ.
 move_to(x,y,z) absolute world metres, x [-.32,.4], y [-.55,.55], z [.81,1.28]. Lift before translating.

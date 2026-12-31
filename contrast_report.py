@@ -13,8 +13,20 @@ FAMILIES = {
     "Grip": ("GripClean", "GripSlip", "抓取后短暂失手"),
     "Swap": ("SwapFree", "SwapGate", "两物换位时增加禁运区"),
     "Recall": ("RecallLit", "RecallDark", "两组均脱抓一次，挑战版信号随之熄灭"),
+    "Flash": ("CueLit", "CueFlash", "先等待再搬运，挑战版等待后熄灯"),
+    "Gate": ("StaticGate", "ShiftGate", "固定禁区变为会移位的禁区"),
+    "Slip": ("SingleSlip", "DoubleSlip", "一次脱抓变为两次偏移脱抓"),
+    "Budget": ("BudgetWide", "BudgetTight", "同一任务缩减决策次数上限"),
 }
 TASKS = {task: key for key, spec in FAMILIES.items() for task in spec[:2]}
+TRIGGERS = {
+    "Cue": "light_changed",
+    "Grip": "drop",
+    "Recall": "blackout",
+    "Flash": "blackout",
+    "Gate": "gate_shift",
+    "Slip": "drop_2",
+}
 MODES = {
     "agent2act": "Agent2Act",
     "openskydive": "OpenSkyDive",
@@ -33,6 +45,35 @@ FIRST_KEYS = (
 )
 
 
+def task_info(task, diag=None):
+    """Shared by both reports and players. Keep ordinary robosuite tasks unpaired."""
+    family = TASKS.get(task)
+    if not family:
+        return {}
+    base, challenge, _ = FAMILIES[family]
+    trigger = TRIGGERS.get(family) if task == challenge else None
+    events = (diag or {}).get("events")
+    known = bool(trigger) and isinstance(events, dict)
+    step = events.get(trigger) if known else None
+    return {
+        "family": family,
+        "variant": "base" if task == base else "challenge",
+        "partner_task": challenge if task == base else base,
+        "trigger_event": trigger,
+        "triggered": (step is not None and step is not False) if known else None,
+        "trigger_step": step if type(step) is int else None,
+    }
+
+
+def decision_budget(row, first_prompt):
+    """Read the recorded budget, never substitute today's defaults for old runs."""
+    match = re.search(r"Budget (\d+) decisions\b", first_prompt or "")
+    if match:
+        return int(match[1])
+    limit = row.get("decision_budget")
+    return limit if type(limit) is int and limit > 0 else None
+
+
 def read_episode(root, row):
     mode = row["planner"]
     mode = "agent2act" if mode == "codex-cli" else mode
@@ -42,9 +83,7 @@ def read_episode(root, row):
     reason = (row.get("reason") or "").strip()
     budget = bool(re.fullmatch(r"\d+ (?:decisions exhausted|control steps)", reason))
     excluded = None
-    if not budget and (
-        not row.get("finished", True) or reason not in ("", "goal not satisfied")
-    ):
+    if not budget and reason not in ("", "goal not satisfied"):
         excluded = "异常中断"
     if type(row.get("success")) is not bool:
         excluded = "缺少终局判定"
@@ -60,13 +99,17 @@ def read_episode(root, row):
             break
     models = set()
     calls = 0
+    first_prompt = None
     if path.is_file():
         with path.open(encoding="utf-8-sig") as f:
             for line in f:
                 if not line.strip():
                     continue
                 e = json.loads(line)
-                calls += int("request_text" in e)
+                if "request_text" in e:
+                    if not calls:
+                        first_prompt = e["request_text"]
+                    calls += 1
                 if e.get("model") and "output" in e:
                     models.add(e["model"])
                 if not source and e.get("success") and "step" in e:
@@ -81,13 +124,14 @@ def read_episode(root, row):
     return {
         "task": row["task"],
         "seed": row["seed"],
-        "family": TASKS[row["task"]],
+        **task_info(row["task"], diag),
         "mode": mode,
         "model": model,
         "backend": row.get("backend") or "—",
         "success": row.get("success"),
         "finished": row.get("finished"),
         "reason": reason,
+        "decision_budget": decision_budget(row, first_prompt),
         "budget_exhausted": budget,
         "excluded": excluded,
         "first_success_step": first,
@@ -98,7 +142,7 @@ def read_episode(root, row):
         "steps": row.get("steps"),
         "actions": row.get("actions"),
         "calls": calls or None,
-        "events": diag.get("events", {}),
+        "events": diag.get("events") or {},
     }
 
 
@@ -124,8 +168,15 @@ def pair_trials(rows):
                 row = choices[0]
                 if row["excluded"]:
                     errors.append(task + " " + row["excluded"])
-                sides.append(row["success"])
-        a, b = sides
+                sides.append(row)
+        left, right = (side or {} for side in sides)
+        a, b = left.get("success"), right.get("success")
+        wide, tight = left.get("decision_budget"), right.get("decision_budget")
+        if not errors and wide is not None and tight is not None:
+            if key["family"] == "Budget" and wide <= tight:
+                errors.append("挑战版的决策上限未降低")
+            elif key["family"] != "Budget" and wide != tight:
+                errors.append("基础与挑战的决策上限不一致")
 
         changes = {}
         if not errors:
@@ -134,25 +185,24 @@ def pair_trials(rows):
                 if None not in value.values():
                     changes[field] = value[challenge] - value[base]
 
-        trigger = {"Cue": "light_changed", "Grip": "drop", "Recall": "blackout"}.get(
-            key["family"]
-        )
-        activated = None
-        if trigger and not errors:
-            trial = next(r for r in group if r["task"] == challenge)
-            activated = trigger in trial["events"]
         yield {
             **key,
             "base_task": base,
             "challenge_task": challenge,
             "base_success": a,
             "challenge_success": b,
+            "base_finished": left.get("finished"),
+            "challenge_finished": right.get("finished"),
+            "base_budget": wide,
+            "challenge_budget": tight,
             "classification": None if errors else CLASSES[a, b],
             "delta": None if errors else int(b) - int(a),
             "delta_actions": changes.get("actions"),
             "delta_calls": changes.get("calls"),
             "delta_steps": changes.get("steps"),
-            "triggered": activated,
+            "trigger_event": TRIGGERS.get(key["family"]),
+            "triggered": right.get("triggered"),
+            "trigger_step": right.get("trigger_step"),
             "excluded": "、".join(errors) or None,
         }
 
@@ -166,6 +216,14 @@ def compare_modes(pairs):
         b = modes.get("openskydive", {})
         x, y = a.get("delta"), b.get("delta")
         complete = x is not None and y is not None
+        reason = None if complete else "配对不完整"
+        for field in ("base_budget", "challenge_budget"):
+            if complete and a.get(field) != b.get(field):
+                reason = "两模式同题预算不同或缺失"
+                complete = False
+            if complete and key["family"] == "Budget" and a.get(field) is None:
+                reason = "缺少决策上限"
+                complete = False
         yield {
             **key,
             "agent2act_delta": x,
@@ -174,8 +232,10 @@ def compare_modes(pairs):
             "both_base_success": a["base_success"] and b["base_success"]
             if complete
             else None,
-            "both_challenges_triggered": all(
-                r.get("triggered") is not False for r in [a, b]
+            "excluded": reason,
+            "both_challenges_triggered": (
+                key["family"] not in TRIGGERS
+                or all(r.get("triggered") is True for r in [a, b])
             )
             if complete
             else None,
@@ -266,11 +326,16 @@ def markdown(report):
         "",
         "终局成功记 1，失败记 0。配对差值为挑战减基础。两项均成功为保持，仅基础成功为退化，仅挑战成功为反向，两项均失败为双败。",
         "差分为 OpenSkyDive 的配对差值减 Agent2Act 的配对差值。两边基础均成功时，正值表示本次仅 OpenSkyDive 通过挑战，负值表示仅 Agent2Act 通过。基础已失败时，原始差分不能单独解释为抗干扰能力。样本少时只描述本批结果。",
-        "对变灯和失手任务，应先确认挑战条件已触发。如果机械臂在抓取前就失败，该回合无法检验触发后的应变能力。",
-        "相同后端、模型和种子内配对。预算耗尽按终局判分。异常、重复和缺失回合不进均值。— 表示缺失或不适用。",
+        "终局判分取仿真器的稳定达标结果。finish 仅表示主动结束，未执行 finish 也可以达标。首次达标后仍可能失败。",
+        "变灯、熄灯、禁区移位与脱抓需先核对触发记录。没有触发的回合无法检验事后应变。决策预算组无需触发事件。",
+        "相同后端、模型和种子内配对。预算耗尽按终局判分，比较两种模式时同题决策上限应相同。异常、重复和缺失回合不进均值。— 表示缺失或不适用。",
         "",
     ]
-    lines += table("家族 基础 挑战 变化", [(k, *v) for k, v in FAMILIES.items()])
+    present = {r["family"] for r in report["episodes"]}
+    lines += table(
+        "家族 基础 挑战 变化 挑战触发事件",
+        [(k, *v, TRIGGERS.get(k)) for k, v in FAMILIES.items() if k in present],
+    )
     if report["ignored"]:
         lines += [f"本批另有 {report['ignored']} 个非差分任务回合，未计入。", ""]
     if not report["episodes"]:
@@ -307,7 +372,7 @@ def markdown(report):
         )
         lines += ["### 同种子配对", "", "基础与挑战两列表示终局是否成功。", ""]
         lines += table(
-            "家族 种子 模式 基础 挑战 分类 差值 调用变化 动作变化 控制步变化 扰动触发 排除原因",
+            "家族 种子 模式 基础 挑战 分类 差值 决策上限(基础→挑战) 调用变化 动作变化 控制步变化 扰动触发 触发步 排除原因",
             [
                 (
                     r["family"],
@@ -317,10 +382,12 @@ def markdown(report):
                     r["challenge_success"],
                     r["classification"],
                     signed(r["delta"]),
+                    f"{cell(r['base_budget'])} → {cell(r['challenge_budget'])}",
                     signed(r["delta_calls"]),
                     signed(r["delta_actions"]),
                     signed(r["delta_steps"]),
                     r["triggered"],
+                    r["trigger_step"],
                     r["excluded"],
                 )
                 for r in select("pairs")
@@ -329,7 +396,7 @@ def markdown(report):
         if select("contrasts"):
             lines += ["### 两种模式的差分", ""]
             lines += table(
-                "家族 种子 Agent2Act差值 OpenSkyDive差值 原始差分 两边基础均成功",
+                "家族 种子 Agent2Act差值 OpenSkyDive差值 原始差分 两边基础均成功 排除原因",
                 [
                     (
                         r["family"],
@@ -338,6 +405,7 @@ def markdown(report):
                         signed(r["openskydive_delta"]),
                         signed(r["difference_in_differences"]),
                         r["both_base_success"],
+                        r["excluded"],
                     )
                     for r in select("contrasts")
                 ],
@@ -383,7 +451,7 @@ def markdown(report):
             "",
         ]
         lines += table(
-            "任务 种子 模式 首次成功步 终局成功 预算耗尽 里程碑 违规 过程指标 备注",
+            "任务 种子 模式 首次成功步 终局成功 主动finish 预算耗尽 里程碑 违规 过程指标 备注",
             [
                 (
                     r["task"],
@@ -391,9 +459,10 @@ def markdown(report):
                     arm(r),
                     first_step(r),
                     r["success"],
+                    r["finished"],
                     r["budget_exhausted"],
                     details(r["milestones"]),
-                    "、".join(r["violations"]) or None,
+                    "、".join(map(str, r["violations"])) or None,
                     details(
                         {k: v for k, v in r["metrics"].items() if k not in FIRST_KEYS}
                     ),
@@ -407,7 +476,7 @@ def markdown(report):
 
 def recall_twins(rows):
     for key, group in grouped(rows, "backend", "model", "task", "mode"):
-        if not key["task"].startswith("Recall"):
+        if TASKS.get(key["task"]) not in {"Recall", "Flash"}:
             continue
         for seed in sorted({x["seed"] // 2 * 2 for x in group}):
             scores = []

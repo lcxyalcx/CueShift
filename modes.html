@@ -17,13 +17,14 @@ img{display:block;width:100%}figcaption{position:absolute;bottom:8px;left:9px;ba
 <header><h1>机器人视觉闭环评测</h1><small id=meta></small></header>
 <div id=tabs></div><nav>
 <span><button id=play>从头播放</button><button id=back>上一步</button><button id=forward>下一步</button><button id=end>看结局</button></span>
-<label><input id=input type=checkbox>查看模型输入与测深点</label>
+<button id=partner hidden></button><label><input id=input type=checkbox>查看模型输入与测深点</label>
 </nav>
 <main></main>
 <template id=card><section class=col>
 <div class=line><h2></h2><span class=verdict></span></div>
 <div class=stats></div>
 <div class=proof hidden style="font-size:13px;margin-bottom:10px;color:#445e72"></div>
+<button class=trigger hidden>查看触发后的画面</button>
 <figure><img alt="仿真画面"><div class=mark hidden></div><figcaption></figcaption></figure>
 <div class=bar><button class=prev aria-label="上一步">−</button><input type=range min=0 aria-label="当前模型调用"><button class=next aria-label="下一步">+</button><b></b></div>
 <code></code><div class=result></div><p class=evidence></p><div class=review hidden></div>
@@ -31,11 +32,15 @@ img{display:block;width:100%}figcaption{position:absolute;bottom:8px;left:9px;ba
 </section></template>
 <footer><div id=notes></div><p>每次播放推进一轮模型调用。两组可能在不同轮做出相同动作。单独拖动每列进度条，可按具体动作对齐。图中测深点和分数由回放程序事后标注。</p>
 <p>直接决策组保留历史动作和执行反馈。OpenSkyDive 使用 LiveBrain 机器人适配器，额外保留模型的观察文字，并启用结束复核。两组使用同一套控制与判分代码，每次模型调用只接收当前一张画面。</p>
+<p>终局成功由仿真器判定，差分任务须稳定达标。主动执行 finish 单独记录，未执行也可能成功。触发步取自仿真日志，回放定位到该步或其后首次记录的动作结果。</p>
 <p>耗时合计包含推理客户端开销，不含仿真时间。单个种子仅用于展示行为差异。</p></footer>
 <script>
 const {cases,images}=__TRIALS__, get=id=>document.getElementById(id), main=document.querySelector('main');
 const names={Lift:'提起方块',Stack:'堆叠方块',PickPlace:'四物品分拣',NutAssembly:'螺母装配',MarkVisible:'识别 · 标记可见',MarkWrist:'识别 · 腕部查验',CueSteady:'信号 · 常亮',CueSwitch:'信号 · 变灯',GripClean:'搬运 · 正常',GripSlip:'搬运 · 脱抓',SwapFree:'换位 · 直通',SwapGate:'换位 · 禁运区',RecallLit:'记忆 · 常亮',RecallDark:'记忆 · 熄灯'};
-const outcome=(r)=>r.parts.length?r.parts.reduce((s,x)=>s+x,0)+' / '+r.parts.length:r.success?'成功':'未成功';
+Object.assign(names,{CueLit:'记忆 · 常亮',CueFlash:'记忆 · 等待后熄灯',StaticGate:'禁区 · 固定',ShiftGate:'禁区 · 移位',SingleSlip:'恢复 · 一次脱抓',DoubleSlip:'恢复 · 二次脱抓',BudgetWide:'决策 · 宽预算',BudgetTight:'决策 · 紧预算'});
+const yes=x=>x==null?'—':x?'是':'否';
+const outcome=r=>(r.success==null?'—':r.success?'成功':'未成功')+(r.parts?.length?' '+r.parts.reduce((s,x)=>s+x,0)+' / '+r.parts.length:'');
+const variant=r=>r.variant==='base'?'基础':r.variant==='challenge'?'挑战':'';
 const fmt=x=>x==null?'—':x.toLocaleString('zh-CN');
 let timer=null,cols=[],chosen=0;
 function stop(){clearInterval(timer);timer=null;get('play').textContent='从头播放'}
@@ -44,8 +49,10 @@ function make(r,mode){
  main.append(box);box.classList.add(mode);
  q('h2').textContent=mode==='a'?'Agent2Act · 直接决策':'OpenSkyDive · LiveBrain';
  q('.verdict').textContent='最终 '+outcome(r);q('.verdict').classList.add(r.success?'pass':'fail');
- let proof=[];
- if(r.task==='PickPlace'&&r.parts.length===4)proof.push(['牛奶','面包','麦片','罐子'].map((k,i)=>k+(r.parts[i]?' ✓':' ×')).join('　'));
+ let proof=['主动 finish '+yes(r.finished)];
+ if(r.trigger_event)proof.push(r.trigger_event+' 触发 '+yes(r.triggered)+(r.trigger_step!=null?'（第 '+r.trigger_step+' 步）':''));
+ if(r.reason&&r.reason!=='goal not satisfied')proof.push(r.reason);
+ if(r.task==='PickPlace'&&r.parts?.length===4)proof.push(['牛奶','面包','麦片','罐子'].map((k,i)=>k+(r.parts[i]?' ✓':' ×')).join('　'));
  if(r.same_after_2s!=null)proof.push(r.same_after_2s?'额外 2 秒判分不变':'额外 2 秒内判分有变化');
  if(proof.length){q('.proof').hidden=false;q('.proof').textContent=proof.join('　·　')}
  for(let [k,v] of [['模型调用',r.calls],['已发动作',r.issued_actions],['框架复核',r.brain_reviews],['累计秒',r.elapsed_s?.toFixed(1)??'—']]){
@@ -58,22 +65,27 @@ function make(r,mode){
    const m=q('.mark');m.hidden=!(before&&a.name==='query_depth'&&!f.error);
    if(!m.hidden){m.style.left=(a.args[0]+.5)/3.2+'%';m.style.top=(a.args[1]+.5)/3.2+'%'}
    q('.bar b').textContent=(j+1)+' / '+frames.length;
-   q('code').textContent=a.name+'('+a.args.join(', ')+')'+(f.review?'  ·  待复核':f.error?'  ·  已拒绝':'');
-   q('.result').textContent='控制步 '+f.step+' · 奖励 '+f.reward+' · 本次 '+f.seconds.toFixed(2)+' 秒'+(f.feedback?.depth_m?' · 深度 '+f.feedback.depth_m.toFixed(3)+' m':'');
-   q('.evidence').textContent=a.evidence;q('.review').hidden=!(f.review||f.error);q('.review').textContent=f.review?'框架要求复核：'+f.review:f.error||'';
+   q('code').textContent=a.name+'('+(a.args??[]).join(', ')+')'+(f.review?'  ·  待复核':f.error?'  ·  已拒绝':'');
+   q('.result').textContent='控制步 '+f.step+' · 奖励 '+f.reward+' · 本次 '+(f.seconds?.toFixed(2)??'—')+' 秒'+(f.feedback?.depth_m?' · 深度 '+f.feedback.depth_m.toFixed(3)+' m':'');
+   q('.evidence').textContent=a.evidence??'';q('.review').hidden=!(f.review||f.error);q('.review').textContent=f.review?'框架要求复核：'+f.review:f.error||'';
    Array.from(q('.log').children).forEach((b,k)=>b.classList.toggle('here',j===k));
  };
  frames.forEach((f,j)=>{let b=document.createElement('button'),text=document.createElement('span'),v=document.createElement('span');text.textContent=(j+1)+' · '+f.act.name;v.textContent=f.review?'复核':f.error?'拒绝':'奖励 '+f.reward;b.append(text,v);b.onclick=()=>{stop();draw(j)};q('.log').append(b)});
  slider.oninput=()=>{stop();draw(+slider.value)};q('.prev').onclick=()=>{stop();draw(+slider.value-1)};q('.next').onclick=()=>{stop();draw(+slider.value+1)};
+ const onset=r.trigger_step==null?-1:frames.findIndex(f=>!f.error&&!f.review&&f.step>=r.trigger_step);
+ if(onset>=0){q('.trigger').hidden=false;q('.trigger').onclick=()=>{stop();get('input').checked=false;cols.forEach(c=>c.draw(c.now()));draw(onset)}}
  draw(frames.length-1);return {draw,now:()=>+slider.value,max:frames.length-1};
 }
 function choose(i){
  stop();chosen=i;let {a,b}=cases[i];main.replaceChildren();cols=[make(a,'a'),make(b,'b')];
  Array.from(get('tabs').children).forEach((b,j)=>b.classList.toggle('current',j===i));
- get('meta').textContent=a.model+' · '+a.backend+' · 种子 '+a.seed+' · 预算 '+a.decision_budget+' 次';
- get('notes').textContent='初始画面一致。直接决策输入 / 输出 token 为 '+fmt(a.tokens.input_tokens)+' / '+fmt(a.tokens.output_tokens)+'，OpenSkyDive 为 '+fmt(b.tokens.input_tokens)+' / '+fmt(b.tokens.output_tokens)+'。'
+ get('meta').textContent=a.task+' '+variant(a)+' · '+a.model+' · '+a.backend+' · 种子 '+a.seed+' · 预算 '+fmt(a.decision_budget)+' 次';
+ const other=cases.findIndex(({a:r})=>r.task===a.partner_task&&r.seed===a.seed&&r.model===a.model&&r.backend===a.backend);
+ get('partner').hidden=other<0;
+ if(other>=0){const r=cases[other].a;get('partner').textContent='切换到'+variant(r)+' · '+r.task+'（'+fmt(r.decision_budget)+' 次）';get('partner').onclick=()=>choose(other)}
+ get('notes').textContent='初始画面一致。直接决策输入 / 输出 token 为 '+fmt(a.tokens?.input_tokens)+' / '+fmt(a.tokens?.output_tokens)+'，OpenSkyDive 为 '+fmt(b.tokens?.input_tokens)+' / '+fmt(b.tokens?.output_tokens)+'。'
 }
-cases.forEach(({a,b},i)=>{let t=document.createElement('button'),n=document.createElement('b'),s=document.createElement('small');n.textContent=names[a.task]+' · '+a.seed;s.textContent='直接 '+outcome(a)+'　 OpenSkyDive '+outcome(b);t.append(n,s);t.onclick=()=>choose(i);get('tabs').append(t)});
+cases.forEach(({a,b},i)=>{let t=document.createElement('button'),n=document.createElement('b'),s=document.createElement('small');n.textContent=(names[a.task]??a.task)+' · '+a.seed;s.textContent='直接 '+outcome(a)+'　 OpenSkyDive '+outcome(b);t.append(n,s);t.onclick=()=>choose(i);get('tabs').append(t)});
 get('input').onchange=()=>cols.forEach(c=>c.draw(c.now()));
 get('back').onclick=()=>{stop();cols.forEach(c=>c.draw(c.now()-1))};get('forward').onclick=()=>{stop();cols.forEach(c=>c.draw(c.now()+1))};
 get('end').onclick=()=>{stop();cols.forEach(c=>c.draw(c.max))};

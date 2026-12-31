@@ -13,6 +13,7 @@ from compare_modes import write_comparison
 from engine import TASKS
 from planners import direct
 from run import batch
+from stress_suite import TASKS as STRESS
 
 
 class ChatVision:
@@ -85,7 +86,7 @@ def paired(folder, tasks, seeds, backend, predict):
                 "Planner did not start. See " + str(root / "summary.json")
             )
     write_comparison([root_a, root_b], folder)
-    if any(task in PROBES for task in tasks):
+    if any(task in PROBES or task in STRESS for task in tasks):
         from contrast_report import build
 
         build(folder)
@@ -98,6 +99,7 @@ def main():
     group.add_argument(
         "--contrast", action="store_true", help="all five diagnostic pairs"
     )
+    group.add_argument("--stress", action="store_true", help="four stress pairs")
     p.add_argument("--seeds", type=int, nargs="+", default=[17])
     p.add_argument("--backend", choices=["codex-cli", "chat"], default="codex-cli")
     p.add_argument(
@@ -112,6 +114,8 @@ def main():
         )
     if any(not 0 <= s < 2**32 for s in a.seeds):
         p.error("Seeds must be unsigned 32-bit integers")
+    if a.stress:
+        a.tasks = list(STRESS)
     a.tasks = a.tasks or (list(PROBES) if a.contrast else ["Lift"])
     if len(set(a.tasks)) != len(a.tasks) or len(set(a.seeds)) != len(a.seeds):
         p.error("Duplicate tasks or seeds")

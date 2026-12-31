@@ -9,6 +9,7 @@ import numpy as np
 from baseline import solve
 from challenges import PROBES
 from engine import CLASSIC, TASKS, Control
+from stress_suite import TASKS as STRESS
 
 
 def main():
@@ -18,6 +19,7 @@ def main():
     group.add_argument(
         "--contrast", action="store_true", help="all five diagnostic pairs"
     )
+    group.add_argument("--stress", action="store_true", help="four stress pairs")
     p.add_argument("--seeds", nargs="+", type=int, default=[1])
     p.add_argument(
         "--planner",
@@ -36,6 +38,8 @@ def main():
         )
     if any(not 0 <= s < 2**32 for s in a.seeds):
         p.error("Seeds must be unsigned 32-bit integers")
+    if a.stress:
+        a.tasks = list(STRESS)
     a.tasks = a.tasks or list(PROBES if a.contrast else CLASSIC)
     if len(set(a.tasks)) != len(a.tasks) or len(set(a.seeds)) != len(a.seeds):
         p.error("Duplicate tasks or seeds")
@@ -119,7 +123,7 @@ def batch(root, tasks, seeds, planner, predict=None, backend=None):
     from replay import build
 
     build(root)
-    if any(task in PROBES for task in tasks):
+    if any(task in PROBES or task in STRESS for task in tasks):
         from contrast_report import build as contrasts
 
         contrasts(root)

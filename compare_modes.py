@@ -3,10 +3,11 @@
 import argparse
 import hashlib
 import json
-import re
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from contrast_report import decision_budget, task_info
 
 MODES = {"agent2act": "Agent2Act 直接决策", "openskydive": "OpenSkyDive"}
 TOKENS = ("input_tokens", "output_tokens", "cached_input_tokens")
@@ -32,6 +33,9 @@ def read_batch(root):
         if s["planner"] == "codex-cli":
             s["planner"] = "agent2act"
         s.setdefault("backend", "codex-cli")
+        s.setdefault("parts", [])
+        s.setdefault("finished", None)
+        s.setdefault("reason", "")
         if s["planner"] not in MODES:
             raise ValueError(f"{root} 无法比较模式 {s['planner']}")
         folder = root / f"{s['task']}-{s['seed']}"
@@ -57,7 +61,6 @@ def read_batch(root):
         first_prompt = next(
             (e["request_text"] for e in events if "request_text" in e), ""
         )
-        budget = re.search(r"Budget (\d+) decisions, including finish", first_prompt)
         stability_file = folder / "stability.json"
         stable = None
         if stability_file.is_file():
@@ -75,13 +78,14 @@ def read_batch(root):
                     )
         yield {
             **s,
+            **task_info(s["task"], s.get("diag")),
             "batch": root.name,
             "models": models,
             "model": models[0]
             if len(models) == 1 and all(e.get("model") for e in outputs)
             else None,
             "first_image_sha256": initial_hash(folder, events),
-            "decision_budget": int(budget[1]) if budget else None,
+            "decision_budget": decision_budget(s, first_prompt),
             "same_after_2s": stable,
             "upstream_commit": next(
                 (e["upstream_commit"] for e in events if "upstream_commit" in e), None
@@ -110,6 +114,7 @@ def compare(rows):
         )
     pairs = []
     for (backend, model, task, seed), group in groups.items():
+        info = task_info(task)
         first, second = (group[mode] for mode in MODES)
         same = None
         delta = {}
@@ -124,13 +129,13 @@ def compare(rows):
             if any(
                 r["responses"] != r["calls"]
                 or not r["calls"]
-                or (
-                    not r["finished"]
-                    and r["reason"]
-                    not in (
-                        f"{r['decision_budget']} decisions exhausted",
-                        "4000 control steps",
-                    )
+                or type(r.get("success")) is not bool
+                or (r.get("reason") or "")
+                not in (
+                    "",
+                    "goal not satisfied",
+                    f"{r['decision_budget']} decisions exhausted",
+                    "4000 control steps",
                 )
                 for r in (a, b)
             ):
@@ -161,6 +166,8 @@ def compare(rows):
                 "backend": backend,
                 "model": model,
                 "task": task,
+                "family": info.get("family"),
+                "variant": info.get("variant"),
                 "seed": seed,
                 "indices": dict(group),
                 "status": status,
@@ -186,6 +193,9 @@ def totals(rows, pairs):
             "planner": mode,
             "episodes": len(group),
             "successes": sum(bool(r["success"]) for r in group),
+            "finished": sum(r["finished"] for r in group)
+            if all(type(r.get("finished")) is bool for r in group)
+            else None,
             "calls": sum(r["calls"] for r in group),
             "issued_actions": sum(r["issued_actions"] for r in group),
             "brain_reviews": sum(r["brain_reviews"] for r in group),
@@ -223,19 +233,21 @@ def markdown(rows, pairs):
         "# 机器人闭环评测对照",
         "",
         f"共 {len(rows)} 个回合，按模型名称、任务、种子和初始画面核对后有 {len(matched)} 对。",
-        "配对时还要求模型接入方式一致。初始画面按 PNG 文件的 SHA-256 核对，决策预算从首条提示提取。仅凭首帧一致无法确认提示、可用工具和模型版本完全相同。",
+        "配对时还要求模型接入方式和同题决策上限一致。初始画面按 PNG 文件的 SHA-256 核对，决策预算取自首条提示或回合记录。仅凭首帧一致无法确认提示、可用工具和模型版本完全相同。",
+        "成功取自仿真器的终局判分，差分任务要求稳定达标。主动执行 finish 单独计数。BudgetWide 与 BudgetTight 的决策上限分别核对。",
         "每个任务若只有一对回合，结果仅描述该场景，不能估计稳定成功率或框架增益。",
         "",
         "## 已配对回合的合计",
         "",
-        "|模型和接入方式|模式|成功回合|调用次数|已发动作|框架复核|累计秒|输入 token|输出 token|",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "|模型和接入方式|模式|成功回合|主动结束回合|调用次数|已发动作|框架复核|累计秒|输入 token|输出 token|",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for group in totals(rows, pairs):
         values = [
             group["model"] + " / " + group["backend"],
             MODES[group["planner"]],
             f"{group['successes']}/{group['episodes']}",
+            number(group["finished"]),
             group["calls"],
             group["issued_actions"],
             group["brain_reviews"],
@@ -247,8 +259,8 @@ def markdown(rows, pairs):
         "",
         "## 同场景结果",
         "",
-        "|模型|任务|种子|配对检查|直接决策|OpenSkyDive|调用次数差|累计耗时差（秒）|",
-        "|---|---|---:|---|---|---|---:|---:|",
+        "|模型|分组|任务|种子|配对检查|直接决策|OpenSkyDive|调用次数差|累计耗时差（秒）|",
+        "|---|---|---|---:|---|---|---|---:|---:|",
     ]
     for pair in pairs:
         outcomes = []
@@ -256,7 +268,7 @@ def markdown(rows, pairs):
             values = []
             for idx in pair["indices"][mode]:
                 r = rows[idx]
-                result = "成功" if r["success"] else "失败"
+                result = {True: "成功", False: "失败"}.get(r.get("success"), "—")
                 if r["parts"]:
                     result += f"（{sum(r['parts'])}/{len(r['parts'])}）"
                 values.append(result)
@@ -270,6 +282,13 @@ def markdown(rows, pairs):
                     safe,
                     [
                         (pair["model"] or "未知") + " / " + pair["backend"],
+                        (
+                            pair["family"]
+                            + " · "
+                            + ("基础" if pair["variant"] == "base" else "挑战")
+                        )
+                        if pair.get("family")
+                        else "—",
                         pair["task"],
                         pair["seed"],
                         pair["status"],
@@ -340,7 +359,9 @@ def markdown(rows, pairs):
         ]
     )
     for i, r in enumerate(rows, 1):
-        reason = r.get("reason") or "已满足目标"
+        reason = r.get("reason") or {True: "已满足目标", False: "未满足目标"}.get(
+            r.get("success"), "—"
+        )
         if reason == "goal not satisfied":
             reason = "未满足目标"
         values = [
@@ -348,7 +369,7 @@ def markdown(rows, pairs):
             r["model"] or "未知",
             r["batch"],
             number(r["decision_budget"]),
-            "是" if r["finished"] else "否",
+            {True: "是", False: "否"}.get(r["finished"], "—"),
             r["rejections"],
             reason,
             {True: "是", False: "否", None: "—"}[r["same_after_2s"]],

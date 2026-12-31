@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CueShift Hard16 · GPT 视觉闭环评测</title>
+<style>
+:root{--ink:#142f46;--gray:#476077;--blue:#13579e;--orange:#b7480b;--line:#d1dfe9;--tint:#f1f6fa}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.72;font-size:15px;font-variant-numeric:tabular-nums}main{max-width:1180px;margin:auto;padding:32px 40px 66px}header{border-top:6px solid var(--blue);padding-top:18px}b,strong{font-weight:700}small,p{color:var(--gray)}p{margin:8px 0 15px}h1,h2,h3{line-height:1.38}h1{font-size:clamp(24px,3vw,36px);margin:10px 0 12px}h2{margin:36px 0 12px;font-size:22px;padding-top:21px;border-top:1px solid var(--line)}h3{font-size:17px;margin:16px 0 5px}a{color:var(--blue)}.split{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}button,select{border:1px solid #a4bccc;padding:7px 13px;border-radius:6px;background:white;color:var(--ink);font:inherit;cursor:pointer}button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}.blue{color:var(--blue)}.orange{color:var(--orange)}
+.grid{display:grid;grid-template-columns:45% 55%;align-items:center}.stats{padding:17px;background:var(--tint);display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.stats div{padding:0 13px}.stats b{display:block;font-size:21px}.stats span{white-space:nowrap;margin-right:14px}
+svg{display:block;width:100%;height:auto}table{border-spacing:0;border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}th{background:var(--tint);color:var(--gray);font-size:13px}td.num,th.num{text-align:right;white-space:nowrap}td small{display:block;font-size:12px}tr.total{background:var(--tint);font-weight:bold}
+#scores td.num{font-size:16px;font-weight:bold}.scroll{overflow:auto}.scroll table{min-width:640px}.muted{font-size:13px;color:var(--gray)}.note{background:var(--tint);border-left:4px solid var(--blue);padding:14px 18px;margin:16px 0}summary{font-weight:bold;cursor:pointer;color:var(--blue)}details{margin-top:18px}code{color:var(--ink)}.break{break-inside:avoid}.ref{margin-top:25px;border-top:1px solid var(--line);padding-top:15px}.bad{color:#9e3409;font-weight:bold}.controls{margin:18px 0}
+@media(max-width:860px){main{padding:22px 16px}.grid{display:block}svg{max-width:510px;margin:auto}.stats{grid-template-columns:1fr}.stats div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.stats b{font-size:17px}td,th{padding:9px 5px}#scores td.num{font-size:14px}.bar{gap:6px}button{padding:6px 10px}}
+@media print{main{padding:0}.controls,button,select{display:none}.scroll{overflow:visible}.grid{display:grid}tr,.stats,svg{break-inside:avoid}*{print-color-adjust:exact}}
+
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.case{border:1px solid var(--line);padding:14px;border-radius:8px;overflow-wrap:anywhere}
+.case img{width:320px;max-width:100%;display:block;border-radius:3px;margin:16px auto 8px}
+.case code{display:block;font-weight:bold;background:var(--tint);padding:8px 10px}
+#case,.case select{max-width:100%}
+.case select{font:14px ui-monospace,monospace}
+.case p{font-size:14px}
+#atoms button{color:#13579e;padding:1px 7px;border-color:var(--line)}
+#atoms td:nth-child(2){min-width:170px}
+#atoms td:nth-child(n+3){min-width:100px}
+#atoms td.num{font-weight:bold}
+#atoms td:first-child{min-width:84px}
+#summary p{margin:4px 0}
+@media(max-width:720px){.pair{display:block}.case{margin-top:12px}.stats div{padding:0 4px}.stats span{margin-right:4px}}
+</style><main><header><div class="split"><b class="blue">CueShift　/　Hard16</b><small>gpt-6.3-astra　·　Codex CLI　·　2026.12.31</small></div>
+<h1>同一台 Panda，两种 GPT 决策模式</h1>
+<p>4 组连续操作，16 项可独立核验的行为。主测试按任务、条件、种子和相机首帧配对。附加测试复用种子 53 的场景，只降低画面中有效图像的分辨率。两个批次分别报告。</p></header>
+<div class="split controls"><div class="bar"><button id="normal">主测试 · 32 局</button><button id="far">小画面 · 16 局</button></div><div class="bar"><button id="proc">含完成成本</button><button id="acc">只看首次判断</button></div></div>
+<div class="grid"><div><div style="text-align:center"><b class="blue">○　Agent2Act　实线</b>　　 <b class="orange">◆　OpenSkyDive　虚线</b></div>
+<svg id="radar" viewBox="0 0 490 391" role="img" aria-label="五维雷达图，从中心零分至外圈二十分，精确分值见表格"></svg></div>
+<div><table id="scores"></table><p class="muted" id="caption"></p></div></div>
+<div class="stats" id="stats"></div><div class="note" id="summary"></div>
+<h2>四组任务的完整表现</h2><p>每个单元格依次列出物理达标局数、严格完成局数、严格完成且四项首判全对的局数。最后一列并列显示两种模式的请求总数。复核与重新选择动作都计入预算。</p>
+<div class="scroll"><table id="tasks"></table></div>
+<h3>任务完成时还剩几次请求</h3><p>统计在严格完成时仍有相应余量的局数。第一栏包括所有严格完成的回合。这里只统计已经发生的轨迹，未调整模型看到的预算。</p><div class="scroll"><table id="slack"></table></div>
+<h2>16 项原子能力</h2>
+<p>大字为首次判断正确次数与有效次数，小字为同一种子下 A 和 B 两项都答对的组数。点击编号可直接查看相应的配对画面与决策。缺少触发条件的项目显示为缺测，不用其他任务的成绩填补。</p>
+<div class="scroll"><table id="atoms"></table></div>
+<h2 id="evidence">逐局查看模型实际看到的画面</h2>
+<div class="bar"><select id="case" aria-label="选择配对任务"></select><button id="prev">两侧上一步</button><button id="next">两侧下一步</button></div>
+<p class="muted">显示每次决策前的原始模型输入图。两种模式可独立选步。蓝色与橙色区分模式，判据对错以文字标示。控制步按仿真时间计算，信息查询不推进物理时钟。</p>
+<div class="pair"><div id="left" class="case"></div><div id="right" class="case"></div></div>
+<h2>这轮如何计分</h2>
+<p>每维 20 分，维度内各原子能力等权，维度分数相加得到百分制总分。每项只计第一次有机会作出的判断。缺少触发事件记为缺测，同一原子项仅使用两模式与 A/B 均有证据的种子。任一原子完全缺测时，所属维度和合计留空。完整任务的物理达标、约束和结束动作始终按全部局数统计。</p>
+<p>只看首次判断时，正确记 1，错误记 0。含完成成本时，仅 F2 和 F3 在正确后计算 0.5 + 0.5 × 同场景正确完成的最少成本 ÷ 实际成本。F2 从首次掉落至复提按控制步计，F3 从投递后首次判断至合规结束按请求数计。判断正确但未完成时成本部分记 0。此分数依赖本轮对照组，不能直接与旧任务比较。</p>
+<p>物理达标由各场景裁判检查抓持、碰撞、稳定等要求。严格完成还要求满足附加约束并实际执行 finish。OpenSkyDive 使用 LiveBrain.ask，终止复核可以让 GPT 重新答复。Agent2Act 直接执行模型的技能请求。两者均使用同一 Codex CLI 视觉模型，未调用 Direct API。两种模式的历史信息不同。Agent2Act 保留过往动作、参数和回执，OpenSkyDive 还会保留模型的视觉描述，并接收额外复核。每个场景每种模式只有一次采样，结果不能单独归因于某一项设计。</p>
+<p id="audit"></p>
+<p class="muted ref">CueShift　·　MuJoCo / robosuite / Panda / OSC_POSE　·　图表流程参考 <a href="https://arxiv.org/abs/2609.00065">Scientific Agent Skills</a>。所有帧和数值内嵌，可离线查看。</p>
+</main><script>
+const packed=DATA_HERE;
+const $=s=>document.querySelector(s),seq=[0,1,2,3,4],modes=['agent2act','openskydive'],names=['Agent2Act','OpenSkyDive'],colors=['blue','orange'],fmt=x=>x==null?'缺测':x.toFixed(2),fraction=(x,y)=>y?x+' / '+y:'缺测',yes=n=>n?'是':'否';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let data=packed.standard,metric='process',idx=[0,0],view='standard';
+function plot(v){
+ const center=[245,214],p=(i,r)=>[245+Math.sin(2*Math.PI*i/5)*r,214-Math.cos(2*Math.PI*i/5)*r],
+ points=(values)=>seq.map(i=>p(i,values[i]*7.1).join(',')).join(' ');
+ let b='';
+ for(let h of [5,10,15,20])b+='<polygon points="'+points(seq.map(i=>h))+'" fill="none" stroke="#bfd0dd" stroke-width="1.2"/>';
+ seq.forEach(i=>{let [x,y]=p(i,142);b+='<path d="M245 214L'+x+' '+y+'" stroke="#c8d7e4"/>';});
+ [0,5,10,15,20].forEach(h=>b+='<text x="232" y="'+(218-7.1*h)+'" font-size="12" text-anchor="end" fill="#425E72">'+h+'</text>');
+ [[245,43,'middle'],[402,175,'start'],[347,366,'middle'],[143,366,'middle'],[88,175,'end']].forEach(([x,y,a],i)=>b+='<text fill="#142f46" x="'+x+'" y="'+y+'" font-weight="bold" font-size="16" text-anchor="'+a+'">'+data.dims[2*i].dim+'</text>');
+ v.forEach((s,k)=>{if(s.includes(null)){s.forEach((n,i)=>{let m=(i+1)%5;if(n!=null&&s[m]!=null){let a=p(i,7.1*n),z=p(m,7.1*s[m]);b+='<path d="M'+a.join(' ')+'L'+z.join(' ')+'" fill="none" stroke="'+(k?'#bd490b':'#13579e')+'" stroke-width="3" stroke-dasharray="'+(k?'10 6':'none')+'"/>';}});return;}b+='<polygon points="'+points(s)+'" fill="none" stroke="'+(k?'#bd490b':'#13579e')+'" stroke-width="'+(k?3:4)+'" stroke-dasharray="'+(k?'10 6':'none')+'"/>';});
+ v.forEach((s,k)=>s.forEach((n,i)=>{if(n==null)return;const [x,y]=p(i,7.1*n);b+=k?'<rect x="'+(x-4)+'" y="'+(y-4)+'" width="8" height="8" transform="rotate(45 '+x+' '+y+')" fill="#bd490b"/>':'<circle cx="'+x+'" cy="'+y+'" r="7" fill="white" stroke="#13579e" stroke-width="2.8"/>'}));
+ $('#radar').innerHTML=b;
+}
+function figures(){
+ const pts=modes.map(m=>data.dims.filter(d=>d.mode===m).map(d=>d[metric])),s=modes.map(m=>data.summary[m]);
+ plot(pts);
+ $('#scores').innerHTML='<tr><th>维度 / 原子项数</th><th class="num blue">Agent2Act</th><th class="num orange">OpenSkyDive</th></tr>'+seq.map(i=>'<tr><td>'+data.dims[2*i].dim+' · '+data.dims[2*i].atoms+'</td>'+pts.map((p,k)=>'<td class="num '+colors[k]+'">'+fmt(p[i])+'</td>').join('')+'</tr>').join('')+'<tr class="total"><td>合计 / 100</td>'+s.map((r,k)=>'<td class="num '+colors[k]+'">'+fmt(r[metric])+'</td>').join('')+'</tr>';
+ $('#caption').textContent='每轴 0 至 20 分。'+(metric==='process'?'仅 F2 恢复和 F3 终止计入完成成本。':'只比较首次决策的对错。')+(s[0][metric]==null?'缺测维度留空，雷达线在此断开。':'圆圈与菱形重合表示同分。');
+ for(const [id,v] of [['#normal',view==='standard'],['#far',view==='far'],['#proc',metric==='process'],['#acc',metric==='accuracy']])$(id).setAttribute('aria-pressed',v);
+}
+const pairkey=t=>[t.family,t.condition,t.seed].join('-');
+function refresh(){
+ data=packed[view];figures();
+ let n=data.episodes.length/2,s=modes.map(m=>data.summary[m]),t=data.audit.totals;
+ $('#stats').innerHTML=[['物理达标','physics'],['严格完成','strict'],['GPT 请求总数','calls']].map(([label,k])=>'<div>'+label+'<b>'+s.map((r,i)=>'<span class="'+colors[i]+'">'+(i?'◆ ':'○ ')+r[k]+(k==='calls'?' 次':' / '+n)+'</span>').join('')+'</b></div>').join('');
+ const a=data.atoms.filter((r,i)=>i%2===0&&r.n&&r.correct!==data.atoms[i+1].correct);
+ const d=data.atoms.filter((r,i)=>i%2===0&&r.n&&r.correct===r.n&&r.correct===data.atoms[i+1].correct);
+ const failed=data.atoms.filter((r,i)=>i%2===0&&!r.n);
+ let comparison='';
+ if(view==='far')comparison='<p>同一组种子 53 的 8 个场景在主测试中，'+modes.map((m,i)=>names[i]+' 严格完成 '+packed.standard.episodes.filter(e=>e.seed===53&&e.mode===m&&e.strict).length+' 局').join('，')+'。附加测试在发现主测试高分聚集后增设，不能视为新的独立种子。</p>';
+ $('#summary').innerHTML='<p><b>哪些项目拉开了差距</b>　'+(a.length?a.map(r=>r.code+' '+r.atom).join('、')+'的首次判断正确数不同。':'两种模式在可比项目上的首判正确数一致。')+'16 项中有 '+d.length+' 项双方首判全对。'+(failed.length?'缺测项为 '+failed.map(x=>x.code).join('、')+'。':'')+'</p><p>两种模式分别有 '+s[0].all4+' 和 '+s[1].all4+' 局在严格完成的同时通过全部四项首判。OpenSkyDive 共触发 '+s[1].reviews+' 次结束复核。</p>'+comparison;
+ $('#tasks').innerHTML='<tr><th>任务 / 每组局数</th><th>Agent2Act</th><th>OpenSkyDive</th><th>请求数 · A2A / OSD</th></tr>'+Object.entries(data.families).map(([f,title])=>{
+  const groups=modes.map(m=>data.episodes.filter(e=>e.family===f&&e.mode===m)),codes=data.spec.filter(r=>r[3]===f).map(r=>r[0]);
+  return '<tr><td>'+title+' · '+groups[0].length+'</td>'+groups.map((g,i)=>'<td class="'+colors[i]+'">'+[g.filter(e=>e.physics).length,g.filter(e=>e.strict).length,g.filter(e=>e.strict&&codes.every(c=>e[c])).length].join('　/　')+'</td>').join('')+'<td>'+groups.map(g=>g.reduce((s,e)=>s+e.calls,0)).join(' / ')+'</td></tr>';
+ }).join('');
+ $('#slack').innerHTML='<tr><th>模式</th>'+seq.map(t=>'<th class="num">至少剩 '+t+' 次</th>').join('')+'</tr>'+modes.map((m,i)=>'<tr><td class="'+colors[i]+'">'+names[i]+'</td>'+data.headroom.filter(row=>row.mode===m).map(r=>'<td class="num">'+fraction(r.completed,r.total)+'</td>').join('')+'</tr>').join('');
+ $('#atoms').innerHTML='<tr><th>维度</th><th>能力与首次判据</th><th class="num blue">Agent2Act</th><th class="num orange">OpenSkyDive</th></tr>'+data.spec.map(([code,dim,cn,f,rule],i)=>'<tr><td>'+dim+'</td><td><button data-code="'+code+'">'+code+'</button> <b>'+cn+'</b><small>'+rule+'</small></td>'+data.atoms.slice(2*i,2*i+2).map((r,k)=>'<td class="num '+colors[k]+'">'+fraction(r.correct,r.n)+'<small>双过 '+fraction(r.both,r.pairs)+'</small></td>').join('')+'</tr>').join('');
+ $('#case').innerHTML=data.episodes.filter(e=>e.mode===modes[0]).map(e=>'<option value="'+pairkey(e)+'">'+data.families[e.family]+' · 条件 '+e.condition+' · 种子 '+e.seed+'</option>').join('');
+ document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{jump(b.dataset.code);$('#evidence').scrollIntoView()});
+ $('#audit').textContent='输入核验　'+t.verified_requests+' 次模型请求，逐一比对了 '+t.matched_images+' 张相机画面和 '+t.matched_robot_states+' 份机器人状态。'+data.audit.complete_pairs+' 对首帧和初态匹配，'+(s[0].replayed+s[1].replayed)+' 局完成离线重放。模型接收任务简报、RGB、机器人自身读数、动作和反馈。测深仅用于控制层，物体真值与判分均不进入模型请求。';
+ jump(a.length?a[0].code:'S3');
+}
+function jump(code){
+ const members=data.episodes.filter(t=>code in t);
+ const t=members.find(t=>t[code]===0)||members[0];
+ $('#case').value=pairkey(t);idx=modes.map(m=>Math.max(0,data.answers[pairkey(t)+'-'+m].findIndex(p=>code in p.marks)));show()
+}
+function show(){
+ modes.forEach((m,i)=>{
+  const e=data.episodes.find(t=>t.id===$('#case').value+'-'+m),steps=data.answers[e.id],el=i?$('#right'):$('#left');
+  idx[i]=Math.min(steps.length-1,Math.max(0,idx[i]));
+  let c=steps[idx[i]];
+  const marks=Object.entries(c.marks).map(([k,v])=>k+' '+(v?'正确':'错误')).join('　');
+  let point=['anchor','track','identify','collect','pickup','recover','take','deliver'].includes(c.name)?0:-1;
+  if((c.name==='deliver'&&e.family==='feedback')||c.name==='grasp')point=1;
+  let x=c.args[point],y=c.args[point+1],reticle='';
+  if(point>=0&&Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<320&&y>=0&&y<320)reticle='<circle cx="'+x+'" cy="'+y+'" r="6" stroke="black" stroke-width="2.4" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="6" stroke="white" stroke-width="1.4" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="1.3" fill="magenta"/>';
+  el.innerHTML='<div class="split"><b class="'+colors[i]+'">'+names[i]+'</b><select aria-label="'+names[i]+' 选步">'+steps.map((p,j)=>'<option '+(j===idx[i]?'selected':'')+' value="'+j+'">'+(j+1)+' / '+steps.length+'　'+esc(p.name)+'</option>').join('')+'</select></div><p>物理达标 '+yes(e.physics)+'　严格完成 '+yes(e.strict)+'　复核 '+e.reviews+' 次</p><div style="position:relative;width:320px;max-width:100%;margin:auto"><img alt="本轮 RGB 观测" src="data:image/png;base64,'+data.pics[c.image]+'"><svg style="position:absolute;inset:0;pointer-events:none" viewBox="0 0 320 320">'+reticle+'</svg></div><small>控制步 '+c.step+(reticle?' · 圆圈为报告叠加的点选位置':'')+'</small><code>'+esc(c.name+'('+c.args.map(a=>JSON.stringify(a)).join(', ')+')')+'</code><b>'+esc(marks)+'</b><p>'+esc(c.evidence)+'</p>'+(c.review?'<details open><summary>结束复核</summary><p>'+esc(c.review)+'</p></details>':'')+'<details><summary>本次任务简报</summary><p>'+esc(c.brief)+'</p></details><details><summary>上一步的模型可见记录</summary><p>'+esc(c.last?JSON.stringify(c.last):'首步没有历史动作')+'</p></details><p class="muted">本局判据　'+data.spec.filter(r=>r[3]===e.family).map(([k])=>k+' '+(e[k]==null?'缺测':e[k]?'✓':'×')).join('　')+'<br>请求预算　'+e.calls+' / '+e.budget+(e.violations?'<br>裁判记录　'+esc(e.violations):'')+'</p>';
+  el.querySelector('select').onchange=ev=>{idx[i]=+ev.target.value;show()};
+ });
+}
+$('#normal').onclick=()=>{view='standard';refresh()};$('#far').hidden=!packed.far;$('#far').onclick=()=>{view='far';refresh()};
+$('#proc').onclick=()=>{metric='process';figures()};$('#acc').onclick=()=>{metric='accuracy';figures()};
+$('#case').onchange=()=>{idx=[0,0];show()};$('#next').onclick=()=>{idx=idx.map(j=>j+1);show()};$('#prev').onclick=()=>{idx=idx.map(j=>j-1);show()};
+refresh();
+</script></html>

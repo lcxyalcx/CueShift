@@ -1,0 +1,9 @@
+{
+  "version": "Precision16-2",
+  "seeds": [
+    74,
+    75
+  ],
+  "radius_mm": 3,
+  "calibration": "Use a fixed 3 mm radius on fresh seeds with the same control and review budgets."
+}

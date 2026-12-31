@@ -32,6 +32,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libglfw3
           python -m pip install uv
           uv sync --locked
+      - name: Verify scoring and calibration with synthetic fixtures
+        run: uv run --locked python test_evidence16.py
       - name: Check a local cue change
         run: |
           xvfb-run -a uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/ci
@@ -40,6 +42,14 @@ jobs:
       - name: Verify the pinned bridge and simulated model paths
         run: |
           uv run --locked python setup_sky.py
+          xvfb-run -a uv run --locked python test_free_transport.py
+          xvfb-run -a uv run --locked python test_precision.py
           xvfb-run -a uv run --locked python test_sky.py
           xvfb-run -a uv run --locked python test_pair.py
           xvfb-run -a uv run --locked python test_contrast.py
+      - name: Check stress pairs and negative controls
+        run: |
+          xvfb-run -a uv run --locked python test_stress_cues.py
+          xvfb-run -a uv run --locked python test_stress_gate.py
+          xvfb-run -a uv run --locked python test_stress_fault.py
+          xvfb-run -a uv run --locked python test_stress_inputs.py
