@@ -8,6 +8,8 @@ CueShift is a closed-loop benchmark for multimodal agents controlling a simulate
 
 ## Control and evaluation modules
 
+[Run the full experiment on a new device (中文)](docs/EXPERIMENT.zh-CN.md)
+
 [Architecture and offline tests](docs/EVIDENCE16.md) · [Hard16](docs/HARD16.zh-CN.md) · [Free16](docs/FREE16.zh-CN.md) · [Precision16](docs/PRECISION16.zh-CN.md)
 
 The task runner isolates visual decisions from the simulation judge. Evidence16 scores recorded decisions locally. Run `uv run --locked python test_evidence16.py` to check the rubric with synthetic inputs.

@@ -8,6 +8,8 @@ CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械
 
 ## 控制架构与测试
 
+[新设备实验指南 · 从环境搭建到 64 局正式评测](docs/EXPERIMENT.zh-CN.md)
+
 [架构与离线测试](docs/EVIDENCE16.md) · [Hard16](docs/HARD16.zh-CN.md) · [Free16](docs/FREE16.zh-CN.md) · [Precision16](docs/PRECISION16.zh-CN.md)
 
 任务运行器隔离模型视觉决策和仿真裁判。Evidence16 在本地复评已记录的动作。运行 `uv run --locked python test_evidence16.py` 可用合成输入检查评分规则。
