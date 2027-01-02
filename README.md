@@ -6,7 +6,7 @@
 
 CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. The introductory pairs change a single cue, such as the visibility of a mark or the lifetime of a signal. Free16 combines changes in the scene and the task rules. The evaluator checks what happened along the way as well as where the objects ended up.
 
-[Download the interactive dashboard](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [Model APIs and ablations](docs/BACKENDS.md) · [Experiment guide (中文)](docs/ABLATIONS.zh-CN.md)
+**[Explore the live dashboard](https://lcxyalcx.github.io/CueShift/)** · [Download for offline use](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [Model APIs and ablations](docs/BACKENDS.md) · [Experiment guide (中文)](docs/ABLATIONS.zh-CN.md)
 
 ## Free16 model comparison
 

@@ -6,7 +6,7 @@
 
 CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械臂。入门任务每次只改变一个条件，Free16 则会同时改变场景和任务规则。评测器同时检查动作过程和最终结果。
 
-[下载离线交互页](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [模型接口与消融实验](docs/ABLATIONS.zh-CN.md) · [接口配置](docs/BACKENDS.md)
+**[在线查看交互式评测结果](https://lcxyalcx.github.io/CueShift/)** · [下载离线交互页](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [模型接口与消融实验](docs/ABLATIONS.zh-CN.md) · [接口配置](docs/BACKENDS.md)
 
 ## Free16 三模型评测
 
