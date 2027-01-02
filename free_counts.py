@@ -7,7 +7,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-RULES = json.loads(Path(__file__).with_name("free_rules.json").read_bytes())
+from cueshift.paths import ROOT as REPO_ROOT
+
+RULES = json.loads((REPO_ROOT / "cueshift/free16/free_rules.json").read_bytes())
 MODES = RULES["modes"]
 ATOMS = {code: family for code, _, _, family in RULES["spec"]}
 FAMILIES = ("dispatch", "sense", "route", "feedback")

@@ -14,21 +14,21 @@
 
 每批为 dispatch、sense、route、feedback 四组 × A/B × 两个种子 × 两种模式。共 96 局真实闭环，每局多次调用，消耗模型额度。正式统计只用后两批，32 对共 64 局。参考控制器、离线回放和校准不进入正式比较。固定容差与判据，不根据完成率调参。
 
-**信息隔离**　被测模型仅接收当前 RGB、任务简报、机器人自身状态、允许的动作历史和反馈。像素测深及反投影留在执行器。物体与目标真实坐标、姿态、分割、奖励、标签、落点误差、参考轨迹及其他回合答案均不得进入模型输入。保留 `codex_vision.py` 的临时目录、只读沙箱及工具限制，禁用文件检索、Shell、插件、联网、记忆和子代理。独立仿真裁判可读取真值。不得让负责搭建的 Codex 直接充当被测模型。
+**信息隔离**　被测模型仅接收当前 RGB、任务简报、机器人自身状态、允许的动作历史和反馈。像素测深及反投影留在执行器。物体与目标真实坐标、姿态、分割、奖励、标签、落点误差、参考轨迹及其他回合答案均不得进入模型输入。保留 [codex_vision.py](../cueshift/agents/codex_vision.py) 的临时目录、只读沙箱及工具限制，禁用文件检索、Shell、插件、联网、记忆和子代理。独立仿真裁判可读取真值。不得让负责搭建的 Codex 直接充当被测模型。
 
 ## 2. 安装与预检
 
-在仓库根目录执行。记录 Git 提交、操作系统、CPU/GPU、内存、磁盘、渲染后端、Python、uv、CLI 版本、模型、推理强度、上游提交与规则文件哈希。将清单保存在 `runs/local_results/manifest.json`，不要记录凭据。确认使用 Python 3.11，必要时用 `uv python install 3.11` 安装。
+在仓库根目录执行。实验模块通过 `python -m` 启动。回放历史实验时请使用采集时的提交，评分和审计会核对源码哈希。记录 Git 提交、操作系统、CPU/GPU、内存、磁盘、渲染后端、Python、uv、CLI 版本、模型、推理强度、上游提交与规则文件哈希。将清单保存在 `runs/local_results/manifest.json`，不要记录凭据。确认使用 Python 3.11，必要时用 `uv python install 3.11` 安装。
 
 ```sh
 git rev-parse HEAD
 git status --short
 uv sync --locked --python 3.11
 uv run --locked python setup_sky.py
-uv run --locked python test_evidence16.py
-uv run --locked python test_precision.py
-uv run --locked python test_free_transport.py
-uv run --locked python test_sky.py
+uv run --locked python -m tests.test_evidence16
+uv run --locked python -m tests.test_precision
+uv run --locked python -m tests.test_free_transport
+uv run --locked python -m tests.test_sky
 uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/preflight
 codex --version
 codex login status
@@ -36,15 +36,15 @@ codex login status
 
 确认仿真能输出可读图像。无显示器的 Linux 参照 [.github/workflows/smoke.yml](../.github/workflows/smoke.yml) 配置 Xvfb 和 GLX，可在图形命令及下方批处理命令前加 `xvfb-run -a`。保持生成与回放的渲染环境一致。其他平台先验证依赖、CLI 与渲染兼容性。必要时用 `CODEX_APP_RUNTIME_CLI_PATH` 指向实际可执行文件。
 
-当前 `hard_runner.py` 和评分检查固定 `gpt-6.3-astra`，`codex_vision.py` 使用 `low`。仅设环境变量不能可靠换模型。核验实际模型、CLI 参数和视觉权限。无权限或模型不一致时停下说明，勿静默降级、替换、模拟或放松隔离。不要读取旧设备的日志或设置 `CUESHIFT_PRIOR_VISUAL_TRIALS`。正式采集前冻结代码和依赖，保留兼容性修改的本地差异。
+当前 [hard_runner.py](../cueshift/hard16/hard_runner.py) 和评分检查固定 `gpt-6.3-astra`，[codex_vision.py](../cueshift/agents/codex_vision.py) 使用 `low`。仅设环境变量不能可靠换模型。核验实际模型、CLI 参数和视觉权限。无权限或模型不一致时停下说明，勿静默降级、替换、模拟或放松隔离。不要读取旧设备的日志或设置 `CUESHIFT_PRIOR_VISUAL_TRIALS`。正式采集前冻结代码和依赖，保留兼容性修改的本地差异。
 
 ## 3. 从零采集与审计
 
 首次运行确保表中三个目录均不存在。先运行同一场景的一对真实校准局，检查每轮图像、动作、反馈及下一帧，核对模型标识和输入隔离。两局计入校准，后续队列会跳过它们。续跑时不要重复执行已完成的单局。
 
 ```sh
-uv run --locked python free_runner.py dispatch A 70 agent2act
-uv run --locked python free_runner.py dispatch A 70 openskydive
+uv run --locked python -m cueshift.free16.free_runner dispatch A 70 agent2act
+uv run --locked python -m cueshift.free16.free_runner dispatch A 70 openskydive
 ```
 
 将以下 Python 代码保存为仓库内本地文件 `runs/experiment.py`，在仓库根目录依次运行下方三条分批命令。脚本只编排已有入口，默认并发 2，限流或显存不足时把对应目录的 `limit` 改为 1。检查各任务日志，等待子进程结束。
@@ -70,7 +70,9 @@ if os.getenv("CUESHIFT_PRIOR_VISUAL_TRIALS") or not __debug__:
     raise SystemExit("Disable prior trials and Python optimization")
 
 def run(script, *args):
-    subprocess.run([sys.executable, "-u", script + ".py", *args], check=True)
+    package = script.split("_", 1)[0] + "16"
+    module = f"cueshift.{package}.{script}"
+    subprocess.run([sys.executable, "-u", "-m", module, *args], check=True)
 
 root.mkdir(parents=True, exist_ok=True)
 if not (root / "limit").exists():
@@ -109,20 +111,20 @@ uv run --locked python runs/experiment.py 4mm
 uv run --locked python runs/experiment.py 3mm
 ```
 
-每条命令成功后再启动下一批。逐局检查请求包、RGB 哈希、机器人字段、动作回执、首次观测配对和回放。查看 `input_audit.json` 与 `checks/`，确认没有缓存回答或真值泄露。`precision_sweep.py` 的建议值仅供诊断。3 mm 批次共用第一批生成的校准索引，所有精度脚本使用 `--confirm`。
+每条命令成功后再启动下一批。逐局检查请求包、RGB 哈希、机器人字段、动作回执、首次观测配对和回放。查看 `input_audit.json` 与 `checks/`，确认没有缓存回答或真值泄露。[precision_sweep.py](../cueshift/precision16/precision_sweep.py) 的建议值仅供诊断。3 mm 批次共用第一批生成的校准索引，所有精度脚本使用 `--confirm`。
 
 **异常恢复**　队列按目录跳过，退出码也不能单独证明全部成功。中断后先确认无活动写入。保留所有有效失败局。仅对确认的基础设施中断，将未完成目录、同名日志和旧回放检查记录一并归档至批次外的 `runs/recovery/`，记录原因与重试次数，再重新执行对应批次。回放不一致或输入违规时先排查根因，禁止删除断言、补造结果或挑选重跑。无法恢复则明确列出缺失的配对，不发布完整评分。
 
 ## 4. 离线评分与本地交付
 
 ```sh
-uv run --locked python evidence16.py
-uv run --isolated --no-project --python 3.11 --with matplotlib --with pillow python evidence16_plot.py
+uv run --locked python -m cueshift.evidence16.evidence16
+uv run --isolated --no-project --python 3.11 --with matplotlib --with pillow python -m cueshift.evidence16.evidence16_plot
 ```
 
-先核对 `runs/evidence16/` 中的 CSV 数据行数。`outcomes.csv` 应有 64 行，`evidence.csv` 有 256 行，`atoms.csv` 有 32 行，`dimensions.csv` 有 10 行，`totals.csv` 有 2 行。主分取 `new`，每模式每项 8 次机会，每维 20 分，总分 100。保留 `old` 与其他敏感性分析列。按 `evidence16_rules.json` 和 `evidence16.py` 评分，区分未触发与判据失败，另列共同触发的有效配对数。保存 `sources.json`。
+先核对 `runs/evidence16/` 中的 CSV 数据行数。`outcomes.csv` 应有 64 行，`evidence.csv` 有 256 行，`atoms.csv` 有 32 行，`dimensions.csv` 有 10 行，`totals.csv` 有 2 行。主分取 `new`，每模式每项 8 次机会，每维 20 分，总分 100。保留 `old` 与其他敏感性分析列。按 [evidence16_rules.json](../cueshift/evidence16/evidence16_rules.json) 和 [evidence16.py](../cueshift/evidence16/evidence16.py) 评分，区分未触发与判据失败，另列共同触发的有效配对数。保存 `sources.json`。
 
-绘图前检查 `evidence16_plot.py` 的 Windows 字体路径、模型标签与固定解释文字。在本地绘图副本中使用可用中文字体，去掉预设结论或按本轮数据生成，并保持输入目录指向实际的 `runs/evidence16/`。上方第二条命令是原模板入口，使用副本时替换脚本路径。核对 PDF、PNG 的中文、图例、量程、数值及图注。
+绘图前检查 [evidence16_plot.py](../cueshift/evidence16/evidence16_plot.py) 的 Windows 字体路径、模型标签与固定解释文字。在本地绘图副本中使用可用中文字体，去掉预设结论或按本轮数据生成，并保持输入目录指向实际的 `runs/evidence16/`。上方第二条命令是原模板入口，使用副本时替换脚本路径。核对 PDF、PNG 的中文、图例、量程、数值及图注。
 
 在 `runs/local_results/` 输出中文报告、CSV/JSON 明细和图表。仓库原生图为雷达图，其余图表与综合报告请依据本轮数据在本地补齐。
 

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-from codex_vision import plan_cli
-from engine import Control
-from packet_checks import ROBOT, guard
+from cueshift.agents.codex_vision import plan_cli
+from cueshift.core.engine import Control
+from cueshift.core.packet_checks import ROBOT, guard
 
 
 def records(path):
@@ -20,7 +20,7 @@ def records(path):
 
 
 def replay(path, row):
-    from sky_robot import plan_sky
+    from cueshift.agents.sky_robot import plan_sky
 
     if not __debug__:
         raise RuntimeError("Audit requires Python assertions to be enabled")

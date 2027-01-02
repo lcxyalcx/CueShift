@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from baseline import solve
-from challenges import PROBES
-from engine import CLASSIC, TASKS, Control
-from stress_suite import TASKS as STRESS
+from cueshift.core.baseline import solve
+from cueshift.core.challenges import PROBES
+from cueshift.core.engine import CLASSIC, TASKS, Control
+from cueshift.stress.stress_suite import TASKS as STRESS
 
 
 def main():
@@ -49,7 +49,7 @@ def main():
 
 
 def batch(root, tasks, seeds, planner, predict=None, backend=None):
-    from codex_vision import infer
+    from cueshift.agents.codex_vision import infer
 
     if predict is None:
         predict = infer
@@ -65,15 +65,15 @@ def batch(root, tasks, seeds, planner, predict=None, backend=None):
                 if planner == "reference":
                     solve(c)
                 elif planner == "openskydive":
-                    from sky_robot import plan_sky
+                    from cueshift.agents.sky_robot import plan_sky
 
                     plan_sky(c, predict)
                 elif planner in {"codex-cli", "agent2act"}:
-                    from codex_vision import plan_cli
+                    from cueshift.agents.codex_vision import plan_cli
 
                     plan_cli(c, predict)
                 else:
-                    from planners import plan
+                    from cueshift.agents.planners import plan
 
                     plan(c, planner)
             except Exception as ex:  # noqa: BLE001 - preserve failures and continue the batch
@@ -120,11 +120,11 @@ def batch(root, tasks, seeds, planner, predict=None, backend=None):
                 rows.append(row)
                 print(row, flush=True)
                 (root / "summary.json").write_text(json.dumps(rows, indent=2))
-    from replay import build
+    from cueshift.reports.replay import build
 
     build(root)
     if any(task in PROBES or task in STRESS for task in tasks):
-        from contrast_report import build as contrasts
+        from cueshift.reports.contrast_report import build as contrasts
 
         contrasts(root)
     return rows

@@ -18,7 +18,7 @@
 | 约束换位 · 52 | `SwapFree` 要求橙块和紫块交换位置。 | `SwapGate` 新增贯穿所有高度的圆形禁运区。 | 先把橙块暂放黄盘，再把紫块放到橙块的原位，最后把橙块放到紫块的原位。每段离盘前抬高至少 70 毫米，到达后松爪。 |
 | 指令记忆 · 40 | `RecallLit` 在强制脱抓期间保持方灯常亮。 | `RecallDark` 在脱抓时将方灯变为灰色。 | 两版都在首次抬高 90 毫米时强制脱抓。按 GripSlip 的规则恢复，第二次抬起后的首次落点必须对应**最初**灯色。 |
 
-[判分程序](../challenges.py)以 20 Hz 检查状态。放置时，方块需要接触桌面，中心与圆盘中心的水平距离不超过 30 毫米，中心高度与静置高度相差小于 4 毫米，速度低于每秒 25 毫米，夹爪已经松开。最终放置还要求夹爪中心离两个方块中心均至少 100 毫米。终局条件要连续满足 20 个控制步。Mark 的终局条件为稳定持握。除 Swap 外，抓住另一方块或使它偏离初始位置超过 15 毫米都会判负。
+[判分程序](../cueshift/core/challenges.py)以 20 Hz 检查状态。放置时，方块需要接触桌面，中心与圆盘中心的水平距离不超过 30 毫米，中心高度与静置高度相差小于 4 毫米，速度低于每秒 25 毫米，夹爪已经松开。最终放置还要求夹爪中心离两个方块中心均至少 100 毫米。终局条件要连续满足 20 个控制步。Mark 的终局条件为稳定持握。除 Swap 外，抓住另一方块或使它偏离初始位置超过 15 毫米都会判负。
 
 以下细节有助于解释失败原因。
 
@@ -28,11 +28,11 @@
 
 ## 模型能看到什么
 
-两种模式共用 Panda 机械臂、`OSC_POSE` 控制器和[执行层](../engine.py)。每轮输入一张当前视角的 320 × 320 RGB 图像，以及相机名称、机械臂位姿、关节状态、夹指位置、历史动作和执行反馈。模型可以点选像素，查询测得的深度和反投影得到的**可见表面点**。仿真器中的物体位姿、目标真实坐标、题目版本名、种子、分数、裁判事件和参考轨迹均不传给模型。
+两种模式共用 Panda 机械臂、`OSC_POSE` 控制器和[执行层](../cueshift/core/engine.py)。每轮输入一张当前视角的 320 × 320 RGB 图像，以及相机名称、机械臂位姿、关节状态、夹指位置、历史动作和执行反馈。模型可以点选像素，查询测得的深度和反投影得到的**可见表面点**。仿真器中的物体位姿、目标真实坐标、题目版本名、种子、分数、裁判事件和参考轨迹均不传给模型。
 
 可用动作有 `observe`、`query_depth`、`move_to`、`rotate`、`open_gripper`、`close_gripper`、`wait` 和 `finish`。被拒绝的动作和框架要求的额外复核都消耗模型请求预算。一个运动动作可能对应许多控制步，每个回合最多 4,000 步。`finish` 只结束回合，成功与否由判分程序决定。
 
-**Agent2Act** 是 CueShift 的直接决策模式，保留历史动作和反馈。**OpenSkyDive** 通过 [LiveBrain 机器人适配器](../sky_robot.py)接入，额外保留前几轮的文字观察并启用结束复核。两种模式都不回传历史图像序列。对照结果反映规划提示、历史保留策略和复核机制的共同作用。直接决策也可能通过历史动作或测深记录保留早期线索，因此 Recall 测试的是整套系统保留并利用信息的能力。
+**Agent2Act** 是 CueShift 的直接决策模式，保留历史动作和反馈。**OpenSkyDive** 通过 [LiveBrain 机器人适配器](../cueshift/agents/sky_robot.py)接入，额外保留前几轮的文字观察并启用结束复核。两种模式都不回传历史图像序列。对照结果反映规划提示、历史保留策略和复核机制的共同作用。直接决策也可能通过历史动作或测深记录保留早期线索，因此 Recall 测试的是整套系统保留并利用信息的能力。
 
 ## 如何读分
 
@@ -57,12 +57,12 @@ uv run --locked python run.py --contrast --seeds 100 101 102 103 --out runs/refe
 这会生成 40 个参考回合。请使用未被占用的输出目录。保留目录结构，回放页面需要读取其中的帧文件。
 
 ```sh
-uv run --locked python frozen_probe.py runs/reference
-uv run --locked python check_recall.py runs/reference
+uv run --locked python -m tools.frozen_probe runs/reference
+uv run --locked python -m tools.check_recall runs/reference
 uv run --locked python gallery.py runs/reference
 ```
 
-打开 `lab.html` 查看结果。前四组由 [frozen_probe.py](../frozen_probe.py) 将成功的基础动作原样应用到挑战题，预期分别因盲抓、首次落点错误、掉落后未重抓、穿越禁运区而失败。SwapGate 反例即使到达正确终点也会判负。记忆题由 [check_recall.py](../check_recall.py) 核验动作前缀相同时熄灯后的观测是否一致，再交叉执行相反指令的投递动作，预期两题都因首次落点错误失败。反例脚本会在新批次下创建 `frozen/` 和 `crossed/`，已有试验目录不会被覆盖。
+打开 `lab.html` 查看结果。前四组由 [frozen_probe.py](../tools/frozen_probe.py) 将成功的基础动作原样应用到挑战题，预期分别因盲抓、首次落点错误、掉落后未重抓、穿越禁运区而失败。SwapGate 反例即使到达正确终点也会判负。记忆题由 [check_recall.py](../tools/check_recall.py) 核验动作前缀相同时熄灯后的观测是否一致，再交叉执行相反指令的投递动作，预期两题都因首次落点错误失败。反例脚本会在新批次下创建 `frozen/` 和 `crossed/`，已有试验目录不会被覆盖。
 
 ### 分组指定种子
 
@@ -71,14 +71,14 @@ uv run --locked python gallery.py runs/reference
 ```sh
 uv run --locked python run.py --tasks MarkVisible MarkWrist CueSteady CueSwitch GripClean GripSlip SwapFree SwapGate --seeds 17 19 29 58 --out runs/first
 uv run --locked python run.py --tasks RecallLit RecallDark --seeds 100 101 102 103 --out runs/recall
-uv run --locked python frozen_probe.py runs/first
-uv run --locked python check_recall.py runs/recall
+uv run --locked python -m tools.frozen_probe runs/first
+uv run --locked python -m tools.check_recall runs/recall
 uv run --locked python gallery.py runs/first --recall runs/recall
 ```
 
 ### 调用真实模型
 
-用 `uv run --locked python setup_sky.py` 安装可选的 OpenSkyDive 桥接模块。首次运行会下载固定版本的源代码。可以先用 `uv run --locked python test_contrast.py` 和模拟回复离线检查场景与输入边界。下面三条命令都会**消耗真实模型额度**，按需选一条运行。默认使用 Codex CLI，设置 `CUESHIFT_CODEX_MODEL` 可选择账户有权使用的模型。已配置支持图像的 Chat Completions 接口时可追加 `--backend chat`。
+用 `uv run --locked python setup_sky.py` 安装可选的 OpenSkyDive 桥接模块。首次运行会下载固定版本的源代码。可以先用 `uv run --locked python -m tests.test_contrast` 和模拟回复离线检查场景与输入边界。下面三条命令都会**消耗真实模型额度**，按需选一条运行。默认使用 Codex CLI，设置 `CUESHIFT_CODEX_MODEL` 可选择账户有权使用的模型。已配置支持图像的 Chat Completions 接口时可追加 `--backend chat`。
 
 ```sh
 # 标记组配置示例，共 4 回合

@@ -130,16 +130,16 @@ CueShift 的 [Agent2Act](https://github.com/AgibotTech/genie_sim/tree/main/sourc
 
 ~~~sh
 python free_summary.py
-python -m unittest test_free_counts test_free_summary
+python -m unittest tests.test_free_counts tests.test_free_summary
 ~~~
 
-[评分规则](../free_rules.json)给出了每项能力所属的任务和维度。先算每项通过次数占该任务测试次数的比例，再在维度内等权平均，乘以 20。五项相加后四舍五入到两位小数。例如，DeepSeek 的任务规划得分是 `20 × (1/6 + 4/8 + 8/8 + 8/8) ÷ 4 = 13.33`。完成操作和严格完成是独立记录的次数，不能从单项分数推算。
+[评分规则](../cueshift/free16/free_rules.json)给出了每项能力所属的任务和维度。先算每项通过次数占该任务测试次数的比例，再在维度内等权平均，乘以 20。五项相加后四舍五入到两位小数。例如，DeepSeek 的任务规划得分是 `20 × (1/6 + 4/8 + 8/8 + 8/8) ÷ 4 = 13.33`。完成操作和严格完成是独立记录的次数，不能从单项分数推算。
 
-这份结果按可比记录统计。[原评分程序](../free_score.py)仍要求单模型 32 次完整记录，每种模式下每项有 4 次机会。公开计数可供核算表格，无法用于逐次回放、重新判分或还原每项实际触发的次数。
+这份结果按可比记录统计。[原评分程序](../cueshift/free16/free_score.py)仍要求单模型 32 次完整记录，每种模式下每项有 4 次机会。公开计数可供核算表格，无法用于逐次回放、重新判分或还原每项实际触发的次数。
 
 ### 比较自己的实验
 
-准备同一版 Free16 协议下每个模型的 `episodes.csv`，文件结构与 [free_score.py](../free_score.py) 的输出一致。以下路径和标签仅为示例。
+准备同一版 Free16 协议下每个模型的 `episodes.csv`，文件结构与 [free_score.py](../cueshift/free16/free_score.py) 的输出一致。以下路径和标签仅为示例。
 
 ~~~sh
 python free_counts.py --input A=runs/A/episodes.csv --input B=runs/B/episodes.csv --output runs/counts.csv

@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Check Free16 counts, dashboard, model protocols and ablation plans
-        run: python -m unittest test_free_counts test_free_summary test_dashboard test_model_gateway test_free_experiment
+        run: python -m unittest tests.test_repository tests.test_free_counts tests.test_free_summary tests.test_dashboard tests.test_model_gateway tests.test_free_experiment
       - name: Install the renderer and locked environment
         run: |
           sudo apt-get update -qq
@@ -35,7 +35,7 @@ jobs:
           python -m pip install uv
           uv sync --locked
       - name: Verify scoring and calibration with synthetic fixtures
-        run: uv run --locked python test_evidence16.py
+        run: uv run --locked python -m tests.test_evidence16
       - name: Check a local cue change
         run: |
           xvfb-run -a uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17 --out runs/ci
@@ -44,16 +44,16 @@ jobs:
       - name: Verify the pinned bridge and simulated model paths
         run: |
           uv run --locked python setup_sky.py
-          xvfb-run -a uv run --locked python test_pair_gateway.py
-          xvfb-run -a uv run --locked python test_free_transport.py
-          xvfb-run -a uv run --locked python test_free_ablation.py
-          xvfb-run -a uv run --locked python test_precision.py
-          xvfb-run -a uv run --locked python test_sky.py
-          xvfb-run -a uv run --locked python test_pair.py
-          xvfb-run -a uv run --locked python test_contrast.py
+          xvfb-run -a uv run --locked python -m tests.test_pair_gateway
+          xvfb-run -a uv run --locked python -m tests.test_free_transport
+          xvfb-run -a uv run --locked python -m tests.test_free_ablation
+          xvfb-run -a uv run --locked python -m tests.test_precision
+          xvfb-run -a uv run --locked python -m tests.test_sky
+          xvfb-run -a uv run --locked python -m tests.test_pair
+          xvfb-run -a uv run --locked python -m tests.test_contrast
       - name: Check stress pairs and negative controls
         run: |
-          xvfb-run -a uv run --locked python test_stress_cues.py
-          xvfb-run -a uv run --locked python test_stress_gate.py
-          xvfb-run -a uv run --locked python test_stress_fault.py
-          xvfb-run -a uv run --locked python test_stress_inputs.py
+          xvfb-run -a uv run --locked python -m tests.test_stress_cues
+          xvfb-run -a uv run --locked python -m tests.test_stress_gate
+          xvfb-run -a uv run --locked python -m tests.test_stress_fault
+          xvfb-run -a uv run --locked python -m tests.test_stress_inputs

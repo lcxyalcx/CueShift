@@ -86,4 +86,4 @@ python free_counts.py --input A=runs/A/episodes.csv --input B=runs/B/episodes.cs
 python build_dashboard.py runs/compare.csv --output runs/compare.html
 ~~~
 
-页面只内嵌汇总计数，不会请求外部服务。原始画面、提示、返回和日志应保留在本地。新实验与固定单模型的 `free_score.py` 审计流程分开保存。旧记录会核对源码哈希，回放时应使用采集时的仓库版本和渲染环境，不要修改审计记录。
+页面只内嵌汇总计数，不会请求外部服务。原始画面、提示、返回和日志应保留在本地。新实验与固定单模型的 [free_score.py](../cueshift/free16/free_score.py) 审计流程分开保存。旧记录会核对源码哈希，回放时应使用采集时的仓库版本和渲染环境，不要修改审计记录。

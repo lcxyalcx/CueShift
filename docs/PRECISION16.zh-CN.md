@@ -10,10 +10,10 @@
 
 ```powershell
 foreach ($group in 'dispatch','sense','route','feedback') {
-    uv run --locked python precision_calibrate.py $group runs/gpt-precision16/calibration
+    uv run --locked python -m cueshift.precision16.precision_calibrate $group runs/gpt-precision16/calibration
 }
-uv run --locked python precision_calibrate.py --index runs/gpt-precision16/calibration
-uv run --locked python precision_sweep.py
+uv run --locked python -m cueshift.precision16.precision_calibrate --index runs/gpt-precision16/calibration
+uv run --locked python -m cueshift.precision16.precision_sweep
 ```
 
 下面的新实验需要登录 Codex CLI 和对应的模型权限，会消耗真实模型请求额度。队列会跳过已有的回合目录。原始输入审计需保留本机完整的仿真日志。
@@ -25,11 +25,11 @@ Set-Content -Encoding ascii "$run/limit" 2
 foreach ($group in 'dispatch','sense','route','feedback') {
     New-Item -ItemType File "$run/$group.ready" | Out-Null
 }
-uv run --locked python precision_reference.py
-uv run --locked python precision_queue.py
-uv run --locked python precision_recheck.py
-uv run --locked python precision_packets.py
-uv run --locked python precision_score.py
+uv run --locked python -m cueshift.precision16.precision_reference
+uv run --locked python -m cueshift.precision16.precision_queue
+uv run --locked python -m cueshift.precision16.precision_recheck
+uv run --locked python -m cueshift.precision16.precision_packets
+uv run --locked python -m cueshift.precision16.precision_score
 ```
 
 复测 3 毫米档时将上述输出目录改为 `runs/gpt-precision3`，再给 reference、queue、recheck、packets、score 五条命令都加上 `--confirm`。两档共用原有校准集。

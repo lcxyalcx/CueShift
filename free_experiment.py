@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
+from cueshift.agents.model_gateway import PROVIDERS, make_predictor
 from free_counts import ATOMS, FAMILIES, MODES, RULES
-from model_gateway import PROVIDERS, make_predictor
 
 VARIANTS = (*MODES, "no-notes", "no-feedback", "no-review")
 BUDGETS = {"dispatch": 10, "sense": 12, "route": 17, "feedback": 14}
@@ -70,7 +70,7 @@ class Experiment:
 
 def trial(folder, cfg, scene):
     # The legacy simulator configures the transport globally, so isolate each episode.
-    import free_runner
+    from cueshift.free16 import free_runner
 
     free_runner.run(*scene, cfg.mode, root=folder, experiment=cfg)
 

@@ -32,16 +32,16 @@ After [setup](../README.md), check feasibility and negative controls without a m
 
 ~~~sh
 uv run --locked python run.py --stress --seeds 42 43 --out runs/stress-reference
-uv run --locked python test_stress_cues.py
-uv run --locked python test_stress_gate.py
-uv run --locked python test_stress_fault.py
+uv run --locked python -m tests.test_stress_cues
+uv run --locked python -m tests.test_stress_gate
+uv run --locked python -m tests.test_stress_fault
 ~~~
 
 Configure the [backend](BACKENDS.md) first. The `pair.py` command consumes live model quota for 32 episodes with up to 616 decisions. Replace `--stress` with `--tasks CueLit CueFlash` to run just the fleeting cue pair.
 
 ~~~sh
 uv run --locked python setup_sky.py
-uv run --locked python test_stress_inputs.py
+uv run --locked python -m tests.test_stress_inputs
 uv run --locked python pair.py --backend codex-cli --stress --seeds 42 43 --out runs/stress-live
 uv run --locked python audit_contrast.py runs/stress-live
 ~~~

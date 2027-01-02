@@ -7,11 +7,11 @@ on:
       - .github/workflows/pages.yml
       - docs/index.html
       - docs/free16-counts.csv
-      - free_rules.json
+      - cueshift/free16/free_rules.json
       - free_counts.py
       - free_summary.py
       - build_dashboard.py
-      - test_dashboard.py
+      - tests/test_dashboard.py
   workflow_dispatch:
 
 permissions: {}
@@ -35,7 +35,7 @@ jobs:
           python-version: "3.11"
       - name: Verify published counts and stage only the standalone dashboard
         run: |
-          python -B -m unittest test_dashboard.DashboardTests.test_public_page_is_current
+          python -B -m unittest tests.test_dashboard.DashboardTests.test_public_page_is_current
           mkdir _site
           cp docs/index.html _site/index.html
       - uses: actions/upload-pages-artifact@v4

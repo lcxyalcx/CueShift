@@ -32,16 +32,16 @@
 
 ~~~sh
 uv run --locked python run.py --stress --seeds 42 43 --out runs/stress-reference
-uv run --locked python test_stress_cues.py
-uv run --locked python test_stress_gate.py
-uv run --locked python test_stress_fault.py
+uv run --locked python -m tests.test_stress_cues
+uv run --locked python -m tests.test_stress_gate
+uv run --locked python -m tests.test_stress_fault
 ~~~
 
 运行真实模型前，先按[后端说明](BACKENDS.md)配置。以下 `pair.py` 命令将真实消耗模型额度，共 32 回合，最多 616 次模型决策。可用 `--tasks CueLit CueFlash` 替代 `--stress` 只跑记忆组。
 
 ~~~sh
 uv run --locked python setup_sky.py
-uv run --locked python test_stress_inputs.py
+uv run --locked python -m tests.test_stress_inputs
 uv run --locked python pair.py --backend codex-cli --stress --seeds 42 43 --out runs/stress-live
 uv run --locked python audit_contrast.py runs/stress-live
 ~~~

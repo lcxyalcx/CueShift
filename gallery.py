@@ -5,7 +5,8 @@ import json
 import os
 from pathlib import Path
 
-from challenges import PAIRS
+from cueshift.core.challenges import PAIRS
+from cueshift.paths import ROOT as REPO_ROOT
 
 
 def clips(folder, prefix):
@@ -70,7 +71,7 @@ def gallery(folder, recall=None):
     data = json.dumps(cases, ensure_ascii=False, separators=(",", ":")).replace(
         "<", r"\u003c"
     )
-    page = Path(__file__).with_name("contrast.html").read_text(encoding="utf8")
+    page = (REPO_ROOT / "cueshift/reports/contrast.html").read_text(encoding="utf8")
     (folder / "lab.html").write_text(page.replace("__TRIALS__", data), encoding="utf8")
     print(folder / "lab.html")
 

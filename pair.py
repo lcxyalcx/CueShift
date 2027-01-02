@@ -7,14 +7,14 @@ import os
 import time
 from pathlib import Path
 
-from challenges import PROBES
-from codex_vision import SCHEMA, infer
-from compare_modes import write_comparison
-from engine import TASKS
-from model_gateway import PROVIDERS, make_predictor
-from planners import direct
+from cueshift.agents.codex_vision import SCHEMA, infer
+from cueshift.agents.model_gateway import PROVIDERS, make_predictor
+from cueshift.agents.planners import direct
+from cueshift.core.challenges import PROBES
+from cueshift.core.engine import TASKS
+from cueshift.reports.compare_modes import write_comparison
+from cueshift.stress.stress_suite import TASKS as STRESS
 from run import batch
-from stress_suite import TASKS as STRESS
 
 
 class ChatVision:
@@ -74,7 +74,7 @@ class ChatVision:
 
 def paired(folder, tasks, seeds, backend, predict):
     # Import both planners before any model call so a missing checkout fails early.
-    from sky_robot import check_source
+    from cueshift.agents.sky_robot import check_source
 
     check_source()
     root_a, root_b = folder / "agent2act", folder / "openskydive"
@@ -88,7 +88,7 @@ def paired(folder, tasks, seeds, backend, predict):
             )
     write_comparison([root_a, root_b], folder)
     if any(task in PROBES or task in STRESS for task in tasks):
-        from contrast_report import build
+        from cueshift.reports.contrast_report import build
 
         build(folder)
 

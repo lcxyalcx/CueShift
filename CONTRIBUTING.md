@@ -1,17 +1,19 @@
 # Contributing to CueShift
 
-For changes to the [Free16 comparison](docs/FREE16-RESULTS.zh-CN.md), run `python -m unittest test_free_counts test_free_summary test_dashboard test_model_gateway test_free_experiment` with Python 3.11. These offline tests check cohort selection, scoring and published tables using only the standard library. Run `python build_dashboard.py` after changing the published counts. Keep local episode files under `runs/`.
+Run commands from the repository root. The main scripts stay at the top level. Use `python -m tests.test_free_counts` for individual test modules and `python -m tools.frozen_probe` with a batch path for the frozen-plan check.
 
-For simulation tests, start with Python 3.11, uv, Git and a working OpenGL context. Run these checks from the repository root. Setup downloads the optional bridge source. Tests use scripted model replies and do not require credentials.
+For changes to the [Free16 comparison](docs/FREE16-RESULTS.zh-CN.md), run `python -m unittest tests.test_repository tests.test_free_counts tests.test_free_summary tests.test_dashboard tests.test_model_gateway tests.test_free_experiment` with Python 3.11. These offline tests check cohort selection, scoring and published tables using only the standard library. Run `python build_dashboard.py` after changing the published counts. Keep local episode files under `runs/`.
+
+For simulation tests, start with Python 3.11, uv, Git and a working OpenGL context. Setup downloads the optional bridge source. Tests use scripted model replies and do not require credentials.
 
 ~~~sh
 uv sync --locked
 uv run --locked python setup_sky.py
-uv run --locked python test_sky.py
-uv run --locked python test_pair.py
-uv run --locked python test_pair_gateway.py
-uv run --locked python test_free_ablation.py
-uv run --locked python test_contrast.py
+uv run --locked python -m tests.test_sky
+uv run --locked python -m tests.test_pair
+uv run --locked python -m tests.test_pair_gateway
+uv run --locked python -m tests.test_free_ablation
+uv run --locked python -m tests.test_contrast
 uv run --locked python run.py --tasks CueSteady CueSwitch --seeds 17
 ~~~
 

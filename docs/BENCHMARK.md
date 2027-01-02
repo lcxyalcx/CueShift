@@ -18,7 +18,7 @@ Budgets below count model requests **per episode**. Each task uses two 40 mm cub
 | Constrained exchange · 52 | `SwapFree` exchanges the orange and purple cubes. | `SwapGate` adds a circular exclusion zone at every height. | Park orange on yellow, move purple to orange's original pad, then orange to purple's. Lift at least 70 mm before leaving each pad and release at every destination. |
 | Memory · 40 | `RecallLit` keeps the beacon lit through a forced release. | `RecallDark` turns it gray at the release. | Both variants force a drop at the first 90 mm lift. Recover as in GripSlip. The first landing after the second lift must match the **initial** color. |
 
-The [judge](../challenges.py) runs at 20 Hz. A delivery requires table contact, horizontal center error ≤30 mm, center height within 4 mm of rest, speed below 25 mm/s, and release. For the final placement the gripper must be at least 100 mm from both cube centers. The final conditions must hold for 20 consecutive control steps. Mark instead requires a stable grasp. Except in Swap, grasping the other cube or displacing it over 15 mm invalidates the trial.
+The [judge](../cueshift/core/challenges.py) runs at 20 Hz. A delivery requires table contact, horizontal center error ≤30 mm, center height within 4 mm of rest, speed below 25 mm/s, and release. For the final placement the gripper must be at least 100 mm from both cube centers. The final conditions must hold for 20 consecutive control steps. Mark instead requires a stable grasp. Except in Swap, grasping the other cube or displacing it over 15 mm invalidates the trial.
 
 Three details matter when interpreting failures.
 
@@ -28,11 +28,11 @@ Three details matter when interpreting failures.
 
 ## What the model can see
 
-Both modes use a Panda arm, `OSC_POSE`, and the same [execution layer](../engine.py). Each decision receives one current 320 × 320 RGB image, the selected camera, robot pose, joints, finger positions and prior commands with feedback. The model can request a pixel's measured depth and a back-projected **surface point**. It receives no object poses, target coordinates from the simulator, variant names, seed, scores, judge events or reference trajectories.
+Both modes use a Panda arm, `OSC_POSE`, and the same [execution layer](../cueshift/core/engine.py). Each decision receives one current 320 × 320 RGB image, the selected camera, robot pose, joints, finger positions and prior commands with feedback. The model can request a pixel's measured depth and a back-projected **surface point**. It receives no object poses, target coordinates from the simulator, variant names, seed, scores, judge events or reference trajectories.
 
 The eight commands are `observe`, `query_depth`, `move_to`, `rotate`, `open_gripper`, `close_gripper`, `wait` and `finish`. A request counts even if a command is rejected or the framework asks for another completion check. Each accepted motion can span many control steps. The controller caps episodes at 4,000 steps. `finish` ends an episode without awarding success.
 
-**Agent2Act** is CueShift's direct decision mode. It retains actions and feedback. **OpenSkyDive** uses the [robot adapter](../sky_robot.py) for LiveBrain, retains earlier textual observations, and enables completion review. Neither planner receives a sequence of past images. This comparison measures the combined effect of the planning instructions, history policy and review loop. Direct mode may encode an earlier cue in its commands or measurement history. Recall therefore tests what the whole system can retain and use.
+**Agent2Act** is CueShift's direct decision mode. It retains actions and feedback. **OpenSkyDive** uses the [robot adapter](../cueshift/agents/sky_robot.py) for LiveBrain, retains earlier textual observations, and enables completion review. Neither planner receives a sequence of past images. This comparison measures the combined effect of the planning instructions, history policy and review loop. Direct mode may encode an earlier cue in its commands or measurement history. Recall therefore tests what the whole system can retain and use.
 
 ## Read the results
 
@@ -57,12 +57,12 @@ uv run --locked python run.py --contrast --seeds 100 101 102 103 --out runs/refe
 This produces 40 reference episodes. Choose an unused output directory. Keep the whole directory together so the gallery can load its frames.
 
 ```sh
-uv run --locked python frozen_probe.py runs/reference
-uv run --locked python check_recall.py runs/reference
+uv run --locked python -m tools.frozen_probe runs/reference
+uv run --locked python -m tools.check_recall runs/reference
 uv run --locked python gallery.py runs/reference
 ```
 
-Open `lab.html`. For the first four families, [frozen_probe.py](../frozen_probe.py) replays a successful base plan on its challenge without adapting. Expected failures are a blind grasp, wrong first landing, unrecovered drop and forbidden crossing. The last case can reach the correct endpoints. For Recall, [check_recall.py](../check_recall.py) checks matching post-blackout observations under a shared action prefix, then crosses the twins' delivery plans. Each should fail on the first landing. The scripts create `frozen/` and `crossed/` in a fresh batch and refuse to overwrite trial directories.
+Open `lab.html`. For the first four families, [frozen_probe.py](../tools/frozen_probe.py) replays a successful base plan on its challenge without adapting. Expected failures are a blind grasp, wrong first landing, unrecovered drop and forbidden crossing. The last case can reach the correct endpoints. For Recall, [check_recall.py](../tools/check_recall.py) checks matching post-blackout observations under a shared action prefix, then crosses the twins' delivery plans. Each should fail on the first landing. The scripts create `frozen/` and `crossed/` in a fresh batch and refuse to overwrite trial directories.
 
 ### Example seed sets
 
@@ -71,14 +71,14 @@ The quick run uses a common seed set for convenience. To use different seeds per
 ```sh
 uv run --locked python run.py --tasks MarkVisible MarkWrist CueSteady CueSwitch GripClean GripSlip SwapFree SwapGate --seeds 17 19 29 58 --out runs/first
 uv run --locked python run.py --tasks RecallLit RecallDark --seeds 100 101 102 103 --out runs/recall
-uv run --locked python frozen_probe.py runs/first
-uv run --locked python check_recall.py runs/recall
+uv run --locked python -m tools.frozen_probe runs/first
+uv run --locked python -m tools.check_recall runs/recall
 uv run --locked python gallery.py runs/first --recall runs/recall
 ```
 
 ### Run a model comparison
 
-Install the optional OpenSkyDive bridge with `uv run --locked python setup_sky.py`. This downloads the pinned source on first use. Run `uv run --locked python test_contrast.py` for offline scene and input checks with simulated model replies. The following commands **use live model quota**. Choose one. The default backend is Codex CLI. Set `CUESHIFT_CODEX_MODEL` to select a model available to your account. For a configured image-capable Chat Completions endpoint add `--backend chat`.
+Install the optional OpenSkyDive bridge with `uv run --locked python setup_sky.py`. This downloads the pinned source on first use. Run `uv run --locked python -m tests.test_contrast` for offline scene and input checks with simulated model replies. The following commands **use live model quota**. Choose one. The default backend is Codex CLI. Set `CUESHIFT_CODEX_MODEL` to select a model available to your account. For a configured image-capable Chat Completions endpoint add `--backend chat`.
 
 ```sh
 # Example configuration, 4 episodes
