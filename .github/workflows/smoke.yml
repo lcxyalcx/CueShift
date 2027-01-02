@@ -26,8 +26,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Check Free16 aggregation and published tables
-        run: python -m unittest test_free_counts test_free_summary
+      - name: Check Free16 counts, dashboard, model protocols and ablation plans
+        run: python -m unittest test_free_counts test_free_summary test_dashboard test_model_gateway test_free_experiment
       - name: Install the renderer and locked environment
         run: |
           sudo apt-get update -qq
@@ -44,7 +44,9 @@ jobs:
       - name: Verify the pinned bridge and simulated model paths
         run: |
           uv run --locked python setup_sky.py
+          xvfb-run -a uv run --locked python test_pair_gateway.py
           xvfb-run -a uv run --locked python test_free_transport.py
+          xvfb-run -a uv run --locked python test_free_ablation.py
           xvfb-run -a uv run --locked python test_precision.py
           xvfb-run -a uv run --locked python test_sky.py
           xvfb-run -a uv run --locked python test_pair.py

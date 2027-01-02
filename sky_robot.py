@@ -140,12 +140,17 @@ def observe(c, wire):
     return base64.b64encode(wire.expected).decode()
 
 
-async def episode(c, predict=infer):
+async def episode(c, predict=infer, *, finish_check=True):
     budget, prefix = protocol(c.task)
     wire = VisionWire(c.record, budget, prefix, predict)
-    brain = RobotBrain({live.CHECK_VARIABLE: "1"}, lambda: wire, start=False)
+    brain = RobotBrain(
+        {live.CHECK_VARIABLE: "1" if finish_check else "0"}, lambda: wire, start=False
+    )
     c.record(
-        upstream_commit=COMMIT, backend="LiveBrain.ask", brain_check=True, budget=budget
+        upstream_commit=COMMIT,
+        backend="LiveBrain.ask",
+        brain_check=finish_check,
+        budget=budget,
     )
     messages = [{"role": "user", "content": prefix}]
     # The first observation precedes any tool result.
@@ -216,5 +221,5 @@ async def episode(c, predict=infer):
         await brain.close()
 
 
-def plan_sky(c, predict=infer):
-    asyncio.run(episode(c, predict))
+def plan_sky(c, predict=infer, *, finish_check=True):
+    asyncio.run(episode(c, predict, finish_check=finish_check))

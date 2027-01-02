@@ -71,9 +71,14 @@ class Adapter:
             start=time.monotonic()
             for i in range(4):
                 try:
-                    result,usage=cv.infer(text,png)
+                    if hasattr(self, "predict"):
+                        result,usage=self.predict(text,png)
+                        self.actual=usage.get("actual_model")
+                    else:
+                        result,usage=cv.infer(text,png)
                     break
                 except (RuntimeError,subprocess.TimeoutExpired) as exc:
+                    if hasattr(self, "predict"):raise  # An experiment never retries a billable decision.
                     self.record(inference_error=str(exc)[-400:])
                     if i==3 or not any(a in str(exc).lower() for a in ('timeout','timed out','connection','stream disconnected','502','503','server error','rate limit','too many requests','missing cli answer')):raise
                     time.sleep(6*(i+1))

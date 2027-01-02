@@ -1,5 +1,7 @@
 # CueShift Free16 三模型评测
 
+[下载离线交互页](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [复测与消融实验](ABLATIONS.zh-CN.md) · [汇总计数](free16-counts.csv)
+
 同一台仿真机械臂，换一个模型或换一种决策方式，哪些动作会做得更好？这次比较了四类任务，从读懂工单、选中物体，一直跟踪到放稳物体、退开机械臂。
 
 **三组实验的标签**分别为 **DeepSeek V4.1 Flash Local**、**GPT-6.3 Astra** 和 **Claude Opus 5.5**，下文简称 DeepSeek、GPT 和 Claude。标签沿用实验记录。汇总数据没有提供可核验的服务端版本或 API 标识。
@@ -105,6 +107,8 @@ CueShift 的 [Agent2Act](https://github.com/AgibotTech/genie_sim/tree/main/sourc
 **Claude** 在 OpenSkyDive 下的跨视角跟踪和状态更新各多通过 1 次，失败恢复多通过 2 次，技能前提判断少通过 1 次。两种模式下首次抓取长条的姿态均只有 1/3 达标。
 
 两套实现同时改变了历史信息和结束复核方式。要判断其中哪一项有帮助，还需要固定模型、场景和调用预算，分别启用两项功能做对照。现有样本适合定位具体失误，不能据此判断哪种架构普遍更好。
+
+仓库已提供[三组消融实验](ABLATIONS.zh-CN.md)，可在同一批场景中分别关闭历史画面描述、动作执行回执和常规结束复核。本报告中的两种架构对比没有单独测量这三项功能的影响。
 
 ## 5. 从失误看训练数据怎么补
 

@@ -54,6 +54,9 @@ def prefix(t):
 
 class Adapter(hr.Adapter):
     def __call__(self, raw, png):
+        if getattr(self, "experiment", None):
+            # Apply the mask before the shared adapter validates and saves the actual request.
+            raw = self.experiment.filter_request(raw)
         if self.source or not self.cache:
             return super().__call__(raw, png)
         request = self.cache / f"call-{self.calls + 1:02d}.json"
@@ -100,14 +103,19 @@ class Adapter(hr.Adapter):
         return {"message": msg}
 
 
-def run(fam, v, seed, mode, source=None, root=ROOT):
+def run(fam, v, seed, mode, source=None, root=ROOT, *, experiment=None):
+    if experiment and (source or experiment.mode != mode):
+        raise ValueError("Use a fresh run and the mode selected by the experiment")
     assert (
         fam in GROUPS
         and v in ("A", "B")
         and seed in (70, 71)
         and mode in ("agent2act", "openskydive")
     )
-    code = {p: sha((BASE / p).read_bytes()) for p in sources(fam)}
+    files = sources(fam)
+    if experiment:
+        files += ["free_experiment.py", "model_gateway.py"]
+    code = {p: sha((BASE / p).read_bytes()) for p in files}
     dest = root / f"{fam}-{v}-{seed}-{mode}"
     dest.mkdir(exist_ok=False, parents=True)
     mod = importlib.import_module("free_" + fam)
@@ -117,7 +125,10 @@ def run(fam, v, seed, mode, source=None, root=ROOT):
         assert "\n" not in t.brief
         hr.prefix = prefix
         cv.SCHEMA["properties"]["name"]["enum"] = [*t.commands, "finish"]
-        cv.MODEL = sky.MODEL = MODEL
+        if experiment:
+            predictor = experiment.predictor([*t.commands, "finish"])
+        model = predictor.model if experiment else MODEL
+        cv.MODEL = sky.MODEL = model
         # The model transport needs a name whitelist; never mutate engine signatures.
         cv.FIELDS = sky.FIELDS = {k: [] for k in (*t.commands, "finish")}
         assert FIELDS["observe"] == ["camera"] and "program" not in FIELDS
@@ -127,13 +138,17 @@ def run(fam, v, seed, mode, source=None, root=ROOT):
         prior = os.environ.get("CUESHIFT_PRIOR_VISUAL_TRIALS")
         a.cache = (Path(prior) / dest.name) if prior and not source else None
         a.reused = []
-        a.actual = a.requested = MODEL
+        a.actual = a.requested = model
+        if experiment:
+            a.cache = None
+            a.experiment = experiment
+            a.predict = predictor
         result = "finished"
         try:
             if mode == "agent2act":
                 cv.plan_cli(a, a)
             else:
-                sky.plan_sky(a, a)
+                sky.plan_sky(a, a, finish_check=not experiment or experiment.review)
         except (TimeoutError, sky.BudgetReached) as ex:
             result = str(ex)
             t.exhaust()
@@ -147,9 +162,9 @@ def run(fam, v, seed, mode, source=None, root=ROOT):
             variant=v,
             seed=seed,
             mode=mode,
-            model=MODEL,
+            model=model,
             sky_commit=sky.COMMIT if mode == "openskydive" else None,
-            backend="codex-cli",
+            backend=predictor.provider if experiment else "codex-cli",
             budget=t.budget,
             calls=a.calls,
             steps=t.c.n,
@@ -172,6 +187,15 @@ def run(fam, v, seed, mode, source=None, root=ROOT):
             actions=t.attempts,
             commands=list(t.commands),
         )
+        if experiment:
+            rec["experiment"] = experiment.variant
+            rec["reported_models"] = sorted(
+                {
+                    item["usage"]["actual_model"]
+                    for item in a.requests
+                    if (item["usage"] or {}).get("actual_model")
+                }
+            )
         assert all(code[p] == sha((BASE / p).read_bytes()) for p in code)
         if source:
             expected = read(source / "result.json")

@@ -6,6 +6,8 @@
 
 CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. The introductory pairs change a single cue, such as the visibility of a mark or the lifetime of a signal. Free16 combines changes in the scene and the task rules. The evaluator checks what happened along the way as well as where the objects ended up.
 
+[Download the interactive dashboard](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [Model APIs and ablations](docs/BACKENDS.md) · [Experiment guide (中文)](docs/ABLATIONS.zh-CN.md)
+
 ## Free16 model comparison
 
 The [three-model report (中文)](docs/FREE16-RESULTS.zh-CN.md) covers 16 skills across four tasks. It compares 90 trials overall and 84 trials on 14 scenes shared across both agent modes. The labels below identify the experiments. The scores describe this sample. A full Free16 run schedules 32 trials per model.
@@ -17,6 +19,12 @@ The [three-model report (中文)](docs/FREE16-RESULTS.zh-CN.md) covers 16 skills
 | Claude Opus 5.5 | 84.03 | 25/30 | 15/30 |
 
 Run `python free_summary.py` with Python 3.11 to recompute all four tables from the [published counts](docs/free16-counts.csv). No model or simulator is required. Use `python free_counts.py --help` to compare your own local Free16 episode files.
+
+Open [docs/index.html](docs/index.html) locally to compare models, inspect each skill and export filtered counts. Switch to **Agent modes** for the matched comparison. The page is self-contained and supports English and Chinese.
+
+## Model APIs and controlled experiments
+
+Use OpenAI, DeepSeek, Anthropic, Gemini, a compatible vision endpoint or Codex CLI. [Preview a Free16 experiment](docs/BACKENDS.md) with `python free_experiment.py --full --plan`. The new runner compares the original two modes and three OpenSkyDive variants that independently remove observation notes, motor feedback or the standard finish check. The public dashboard contains the original measurements. You can generate a separate local page with your own ablation results.
 
 ## Control and evaluation modules
 

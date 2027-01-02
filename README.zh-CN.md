@@ -6,6 +6,8 @@
 
 CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械臂。入门任务每次只改变一个条件，Free16 则会同时改变场景和任务规则。评测器同时检查动作过程和最终结果。
 
+[下载离线交互页](https://github.com/lcxyalcx/CueShift/raw/refs/heads/main/docs/index.html) · [模型接口与消融实验](docs/ABLATIONS.zh-CN.md) · [接口配置](docs/BACKENDS.md)
+
 ## Free16 三模型评测
 
 [完整报告](docs/FREE16-RESULTS.zh-CN.md)比较了四类任务中的 16 项能力。总表包含三个模型共有的 90 次测试。Agent2Act 和 OpenSkyDive 的对比另取 14 个共同场景，共 84 次测试。下表沿用实验标签，按每个模型的 30 次可比记录计分。完整 Free16 实验为每个模型安排 32 次测试。
@@ -17,6 +19,14 @@ CueShift 用 MuJoCo 和 robosuite 评测多模态模型如何控制 Panda 机械
 | Claude Opus 5.5 | 84.03 | 25/30 | 15/30 |
 
 用 Python 3.11 运行 `python free_summary.py` 即可根据[公开计数](docs/free16-counts.csv)复算四张成绩表，无需模型或仿真器。运行 `python free_counts.py --help` 可查看如何汇总自己的实验记录。
+
+在浏览器打开 [docs/index.html](docs/index.html)，可以按模型、任务和维度查看每项能力的通过次数、判分标准，也可以切换到架构对比或导出筛选后的数据。页面支持中英文，无需联网。
+
+## 模型接口与消融实验
+
+统一接口支持 OpenAI、DeepSeek、Anthropic、Gemini、兼容的视觉模型服务和 Codex CLI。运行 `python free_experiment.py --full --plan` 可预览测试安排，不调用模型。
+
+[消融实验](docs/ABLATIONS.zh-CN.md)以完整 OpenSkyDive 为基准，分别关闭历史画面描述、动作执行回执和常规结束复核。Agent2Act 单独作为架构对照。公开页只展示已有实测结果，新的消融实验可以生成独立的本地交互页。
 
 ## 控制架构与测试
 

@@ -11,6 +11,7 @@ from challenges import PROBES
 from codex_vision import SCHEMA, infer
 from compare_modes import write_comparison
 from engine import TASKS
+from model_gateway import PROVIDERS, make_predictor
 from planners import direct
 from run import batch
 from stress_suite import TASKS as STRESS
@@ -92,7 +93,7 @@ def paired(folder, tasks, seeds, backend, predict):
         build(folder)
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     group = p.add_mutually_exclusive_group()
     group.add_argument("--tasks", choices=TASKS, nargs="+")
@@ -101,13 +102,18 @@ def main():
     )
     group.add_argument("--stress", action="store_true", help="four stress pairs")
     p.add_argument("--seeds", type=int, nargs="+", default=[17])
-    p.add_argument("--backend", choices=["codex-cli", "chat"], default="codex-cli")
+    p.add_argument("--backend", choices=[*PROVIDERS, "chat"], default="codex-cli")
+    p.add_argument("--model", help="vision model ID for a provider API")
+    p.add_argument(
+        "--base-url",
+        help="custom API root including version (uses ROBOT_API_KEY only)",
+    )
     p.add_argument(
         "--out",
         type=Path,
         help="new directory for this batch (default: runs/<timestamp>-<mode>)",
     )
-    a = p.parse_args()
+    a = p.parse_args(argv)
     if a.out is not None and a.out.exists():
         p.error(
             "Output directory already exists. Choose a new path to preserve previous trials."
@@ -120,13 +126,25 @@ def main():
     if len(set(a.tasks)) != len(a.tasks) or len(set(a.seeds)) != len(a.seeds):
         p.error("Duplicate tasks or seeds")
     folder = a.out or Path("runs") / (time.strftime("%Y%m%d-%H%M%S") + "-pair")
-    paired(
-        folder,
-        a.tasks,
-        a.seeds,
-        a.backend,
-        infer if a.backend == "codex-cli" else ChatVision(),
-    )
+    if a.backend in {"codex-cli", "chat"}:
+        if a.model is not None or a.base_url is not None:
+            p.error(
+                f"{a.backend} uses environment variables. Omit --model and --base-url."
+            )
+        predict = infer if a.backend == "codex-cli" else ChatVision()
+    else:
+        if not a.model or not a.model.strip():
+            p.error(f"--backend {a.backend} requires --model")
+        try:
+            predict = make_predictor(
+                a.backend,
+                a.model,
+                base_url=a.base_url,
+                allowed_actions=SCHEMA["properties"]["name"]["enum"],
+            )
+        except ValueError as exc:
+            p.error(str(exc))
+    paired(folder, a.tasks, a.seeds, a.backend, predict)
     print(folder.resolve())
 
 
