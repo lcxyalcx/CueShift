@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - name: Check Free16 aggregation and published tables
+        run: python -m unittest test_free_counts test_free_summary
       - name: Install the renderer and locked environment
         run: |
           sudo apt-get update -qq

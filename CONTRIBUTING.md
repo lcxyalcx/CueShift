@@ -1,6 +1,8 @@
 # Contributing to CueShift
 
-Start with Python 3.11, uv, Git and a working OpenGL context. Run these checks from the repository root. Setup downloads the optional bridge source. Tests use scripted model replies and do not require credentials.
+For changes to the [Free16 comparison](docs/FREE16-RESULTS.zh-CN.md), run `python -m unittest test_free_counts test_free_summary` with Python 3.11. These offline tests check cohort selection, scoring and published tables using only the standard library. Keep local episode files under `runs/`.
+
+For simulation tests, start with Python 3.11, uv, Git and a working OpenGL context. Run these checks from the repository root. Setup downloads the optional bridge source. Tests use scripted model replies and do not require credentials.
 
 ~~~sh
 uv sync --locked

@@ -4,7 +4,19 @@
 
 **Would a robot change its plan if the cue changed after it picked up an object?**
 
-CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. Each pair starts with the same robot pose and object layout. One condition changes, such as the visibility of a mark, a gripper failure, or the lifetime of a signal. The evaluator checks what happened along the way as well as where the objects ended up.
+CueShift is a closed-loop benchmark for multimodal agents controlling a simulated Panda arm. The introductory pairs change a single cue, such as the visibility of a mark or the lifetime of a signal. Free16 combines changes in the scene and the task rules. The evaluator checks what happened along the way as well as where the objects ended up.
+
+## Free16 model comparison
+
+The [three-model report (中文)](docs/FREE16-RESULTS.zh-CN.md) covers 16 skills across four tasks. It compares 90 trials overall and 84 trials on 14 scenes shared across both agent modes. The labels below identify the experiments. The scores describe this sample. A full Free16 run schedules 32 trials per model.
+
+| Experiment label | Score out of 100 | Physical success | Strict completion |
+| --- | ---: | ---: | ---: |
+| DeepSeek V4.1 Flash Local | 40.56 | 1/30 | 0/30 |
+| GPT-6.3 Astra | 95.90 | 30/30 | 26/30 |
+| Claude Opus 5.5 | 84.03 | 25/30 | 15/30 |
+
+Run `python free_summary.py` with Python 3.11 to recompute all four tables from the [published counts](docs/free16-counts.csv). No model or simulator is required. Use `python free_counts.py --help` to compare your own local Free16 episode files.
 
 ## Control and evaluation modules
 
